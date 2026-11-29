@@ -1,0 +1,10 @@
+// Public placeholder. Put your real reverse-DNS prefix in Config/Local.xcconfig
+// (gitignored), e.g. BUNDLE_ID_PREFIX = com.yourname. The release workflow writes
+// that file from the BUNDLE_ID_PREFIX repository variable.
+BUNDLE_ID_PREFIX = com.example
+
+// iCloud container. TestFlight and App Store builds always use the Production
+// environment, whose schema can't change a field's type once deployed. A new
+// container name is the only way to start over.
+CLOUDKIT_CONTAINER = iCloud.$(BUNDLE_ID_PREFIX).beancounter
+#include? "Local.xcconfig"
