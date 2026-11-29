@@ -1,3 +1,4 @@
+import CoreData
 import CloudKit
 import SwiftUI
 import UniformTypeIdentifiers
@@ -6,7 +7,7 @@ struct SettingsView: View {
     @Environment(\.persistence) private var persistence
     @EnvironmentObject private var identity: Identity
     @ObservedObject var household: Household
-    @FetchRequest(sortDescriptors: [NSSortDescriptor(key: "createdAt", ascending: true)]) private var households: FetchedResults<Household>
+    @FetchRequest(fetchRequest: HouseStore.householdsRequest) private var households: FetchedResults<Household>
 
     @State private var importing = false
     @State private var message: String?
@@ -155,7 +156,7 @@ struct SettingsView: View {
             guard size <= Limits.fileBytes else { throw BackupFile.ImportError.tooLarge }
             let data = try Data(contentsOf: url)
             let isWeb = WebImport.isWebExport(data)
-            let file = isWeb ? try WebImport.convert(data) : try BackupFile.decode(data)
+            let file = try (isWeb ? WebImport.convert(data) : BackupFile.decode(data))
             let fresh = (household.brews ?? []).isEmpty
             let r = HouseStore.importFile(file, into: household, applySettings: fresh || isWeb, in: persistence)
             var text = "Added \(r.brews) cups, \(r.beans) bags and \(r.machines) machines."

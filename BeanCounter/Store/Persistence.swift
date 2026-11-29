@@ -97,9 +97,9 @@ final class Persistence {
 
     static var cloudKitEnvironment: String {
         #if DEBUG
-        "Development"
+        return "Development"
         #else
-        "Production"
+        return "Production"
         #endif
     }
 

@@ -60,6 +60,12 @@ enum HouseStore {
         return (try? context.fetch(r)) ?? []
     }
 
+    static var householdsRequest: NSFetchRequest<Household> {
+        let r = NSFetchRequest<Household>(entityName: "Household")
+        r.sortDescriptors = [NSSortDescriptor(key: "createdAt", ascending: true)]
+        return r
+    }
+
     static func households(_ context: NSManagedObjectContext) -> [Household] {
         let list: [Household] = fetch("Household", in: context)
         return list.sorted { $0.created < $1.created }

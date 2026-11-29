@@ -21,7 +21,7 @@ enum Fmt {
             .replacingOccurrences(of: ",", with: ".")
         guard !cleaned.isEmpty else { return nil }
         let parts = cleaned.split(separator: ".", omittingEmptySubsequences: false)
-        let normalized = parts.count > 2 ? parts.dropLast().joined() + "." + parts.last! : cleaned
+        let normalized = parts.count > 2 ? parts.dropLast().joined() + "." + String(parts.last!) : cleaned
         guard let v = Double(normalized), v.isFinite, v >= 0, v < 10_000_000 else { return nil }
         return Int((v * 100).rounded())
     }

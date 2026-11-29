@@ -1,3 +1,4 @@
+import CoreData
 import PhotosUI
 import SwiftUI
 

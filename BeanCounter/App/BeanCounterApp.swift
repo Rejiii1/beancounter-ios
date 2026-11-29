@@ -24,7 +24,7 @@ struct BeanCounterApp: App {
 struct RootView: View {
     @Environment(\.persistence) private var persistence
     @EnvironmentObject private var identity: Identity
-    @FetchRequest(sortDescriptors: [NSSortDescriptor(key: "createdAt", ascending: true)]) private var households: FetchedResults<Household>
+    @FetchRequest(fetchRequest: HouseStore.householdsRequest) private var households: FetchedResults<Household>
     @AppStorage(OnboardingView.doneKey) private var onboarded = false
 
     var body: some View {
