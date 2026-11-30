@@ -1,7 +1,12 @@
 import Foundation
 
 enum Shot {
-    static let drinks = ["Espresso", "Latte", "Cappuccino", "Flat white", "Americano", "Drip", "Cold brew", "Other"]
+    static let drinks = ["Espresso", "Latte", "Cappuccino", "Drip", "Americano", "Cold brew", "Other"]
+    static let milks = ["None", "Whole", "Skim", "Oat", "Almond", "Soy"]
+    static let tastingKeys: [(key: String, label: String)] = [
+        ("acidity", "Acidity"), ("sweetness", "Sweetness"), ("body", "Body"),
+        ("bitterness", "Bitterness"), ("aftertaste", "Aftertaste"), ("balance", "Balance"),
+    ]
     static let methods = ["Espresso", "Pour-over", "AeroPress", "French press", "Moka", "Cold brew", "Drip", "Other"]
     static let flavors = ["Fruity", "Berry", "Citrus", "Floral", "Chocolate", "Nutty", "Caramel", "Sweet", "Spice", "Winey", "Earthy", "Roasty"]
 
@@ -37,6 +42,52 @@ enum Shot {
 
     static func splitFlavors(_ s: String?) -> [String] {
         (s ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    }
+
+    static func decodeTasting(_ s: String?) -> [String: Int] {
+        guard let s, !s.isEmpty, let data = s.data(using: .utf8),
+              let raw = try? JSONDecoder().decode([String: Double].self, from: data) else { return [:] }
+        var out: [String: Int] = [:]
+        for (k, v) in raw where v.isFinite { out[String(k.prefix(20))] = min(5, max(0, Int(v.rounded()))) }
+        return out
+    }
+
+    static func encodeTasting(_ scores: [String: Int]) -> String {
+        let kept = scores.filter { $0.value > 0 }
+        guard !kept.isEmpty, let data = try? JSONEncoder().encode(kept) else { return "" }
+        return String(data: data, encoding: .utf8) ?? ""
+    }
+
+    struct Recipe: Equatable {
+        var dose: Double
+        var yield: Double?
+        var seconds: Double?
+        var grind: String
+        var tempC: Double?
+    }
+
+    struct RecipeShot {
+        var dose: Double?
+        var yield: Double?
+        var seconds: Double?
+        var grind: String
+        var tempC: Double?
+        var rating: Int
+        var outcome: String
+        var date: Date
+    }
+
+    /// The shot to start from next time: highest rating, then a keeper, then the newest. Needs a dose.
+    static func bestRecipe(_ shots: [RecipeShot]) -> Recipe? {
+        let best = shots.filter { ($0.dose ?? 0) > 0 }.sorted { a, b in
+            if a.rating != b.rating { return a.rating > b.rating }
+            let ka = a.outcome.isEmpty || a.outcome == Outcome.keeper.rawValue
+            let kb = b.outcome.isEmpty || b.outcome == Outcome.keeper.rawValue
+            if ka != kb { return ka }
+            return a.date > b.date
+        }.first
+        guard let b = best, let d = b.dose else { return nil }
+        return Recipe(dose: d, yield: b.yield, seconds: b.seconds, grind: b.grind, tempC: b.tempC)
     }
 
     static func joinFlavors(_ list: [String]) -> String {

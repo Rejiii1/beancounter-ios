@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SyncDetailsView: View {
     @ObservedObject private var log = SyncLog.shared
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         List {
@@ -42,6 +43,7 @@ struct SyncDetailsView: View {
         }
         .navigationTitle("Sync details")
         .toolbar {
+            ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
             ToolbarItem(placement: .primaryAction) {
                 Button {
                     UIPasteboard.general.string = report

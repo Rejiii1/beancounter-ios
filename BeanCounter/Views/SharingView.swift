@@ -5,7 +5,7 @@ import UIKit
 
 /// Invite people to the household (CloudKit share over Messages), manage who's
 /// in, and switch between my household and ones shared with me.
-struct SharingSection: View {
+struct SharingCard: View {
     @Environment(\.persistence) private var persistence
     @EnvironmentObject private var identity: Identity
     @ObservedObject var household: Household
@@ -15,45 +15,67 @@ struct SharingSection: View {
     @State private var error: String?
 
     var body: some View {
-        Section {
-            if households.count > 1 {
-                Picker("Showing", selection: Binding(
-                    get: { household.uuid?.uuidString ?? "" },
-                    set: { identity.activeHouseholdID = $0 }
-                )) {
-                    ForEach(households, id: \.objectID) { h in
-                        Text(h.displayName + (persistence.isInSharedStore(h) ? " (shared with you)" : ""))
-                            .tag(h.uuid?.uuidString ?? "")
-                    }
+        let shared = persistence.isInSharedStore(household)
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 12) {
+                Image(systemName: "person.2")
+                    .foregroundStyle(Theme.crema)
+                    .frame(width: 40, height: 40)
+                    .background(Theme.crema.opacity(0.15), in: RoundedRectangle(cornerRadius: 12))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(household.displayName).font(.headline)
+                    Text(shared ? "Shared with you" : "You are the owner here").font(.caption).foregroundStyle(Theme.muted)
                 }
             }
             if persistence.canShare, let id = persistence.cloudKitContainerID {
-                if !persistence.isInSharedStore(household) {
+                if !shared {
                     ShareLink(
                         item: HouseholdInvite(householdID: household.objectID, containerID: id),
                         preview: SharePreview("Join \(household.displayName) on BeanCounter")
                     ) {
                         Label("Invite people", systemImage: "person.badge.plus")
+                            .font(.body.weight(.semibold))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 14)
+                            .background(Theme.cash, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .foregroundStyle(.white)
                     }
                 }
                 if persistence.existingShare(for: household) != nil {
-                    Button {
+                    Button(preparing ? "Opening…" : (shared ? "See who's in / leave" : "Manage people")) {
                         Task { await manage() }
-                    } label: {
-                        Label(preparing ? "Opening…" : (persistence.isInSharedStore(household) ? "See who's in / leave" : "Manage people"),
-                              systemImage: "person.2.badge.gearshape")
                     }
+                    .buttonStyle(OutlineButtonStyle())
                     .disabled(preparing)
                 }
+                Text("Invites go through Messages or Mail, and everyone needs iCloud. The household's cups and photos are stored in its creator's iCloud.")
+                    .font(.caption).foregroundStyle(Theme.muted)
             } else {
                 Label("Sign in to iCloud in the Settings app to share with your household.", systemImage: "icloud.slash")
-                    .foregroundStyle(.secondary)
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.muted)
             }
-        } header: {
-            Text("Sharing")
-        } footer: {
-            Text("Invites go through Messages or Mail, and everyone needs iCloud. The household's cups and photos are stored in its creator's iCloud.")
+            if households.count > 1 {
+                Rectangle().fill(Theme.line).frame(height: 1)
+                Eyebrow("Switch household")
+                ForEach(households, id: \.objectID) { h in
+                    Button {
+                        identity.activeHouseholdID = h.uuid?.uuidString ?? ""
+                    } label: {
+                        HStack {
+                            Text(h.displayName).font(.subheadline.weight(h == household ? .semibold : .regular))
+                            Spacer()
+                            Text(persistence.isInSharedStore(h) ? "SHARED" : "MINE")
+                                .font(.system(size: 10, weight: .medium)).tracking(0.5).foregroundStyle(Theme.muted)
+                            if h == household { Image(systemName: "checkmark").font(.caption).foregroundStyle(Theme.cash) }
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
         }
+        .card()
         .alert("Couldn't open sharing", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {

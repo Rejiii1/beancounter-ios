@@ -96,6 +96,10 @@ struct BackupFile: Codable, Equatable {
         var machineID: UUID?
         var beanID: UUID?
         var brewerID: UUID?
+        var milk: String? = nil
+        var milkMl: Double? = nil
+        var pressureNote: String? = nil
+        var tasting: [String: Int]? = nil
     }
 
     enum ImportError: LocalizedError, Equatable {
@@ -199,6 +203,10 @@ struct BackupFile: Codable, Equatable {
             b.preinfusionSeconds = Clean.grams(b.preinfusionSeconds)
             b.tempC = Clean.grams(b.tempC)
             b.tdsPercent = Clean.grams(b.tdsPercent)
+            b.milk = b.milk.map { Clean.text($0, max: 30) }
+            b.milkMl = Clean.grams(b.milkMl)
+            b.pressureNote = b.pressureNote.map { Clean.text($0, max: Limits.nameChars) }
+            b.tasting = b.tasting.map { Shot.decodeTasting(Shot.encodeTasting($0)) }
             return b
         }
         f.household = h

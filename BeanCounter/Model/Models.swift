@@ -169,6 +169,11 @@ final class Brew: NSManagedObject {
     @NSManaged var rating: Int64
     @NSManaged var flavors: String?
     @NSManaged var outcome: String?
+    @NSManaged var milk: String?
+    @NSManaged var milkMl: NSNumber?
+    @NSManaged var pressureNote: String?
+    /// Taste sliders (0–5) as JSON, e.g. {"acidity":3,"body":4}.
+    @NSManaged var tasting: String?
     /// Per-cup home cost and baseline, frozen at log time so history never shifts.
     @NSManaged var costCents: Int64
     @NSManaged var baselineCents: Int64
@@ -187,6 +192,7 @@ final class Brew: NSManagedObject {
     var time: Double? { seconds?.doubleValue }
     var isDumped: Bool { Shot.isDumped(outcome) }
     var flavorList: [String] { Shot.splitFlavors(flavors) }
+    var tasteScores: [String: Int] { Shot.decodeTasting(tasting) }
     var isDetailed: Bool { dose != nil || yield != nil || time != nil || rating > 0 || !(outcome ?? "").isEmpty }
     var savingsCents: Int { isDumped ? 0 : cups * Int(baselineCents - costCents) }
 
@@ -317,6 +323,10 @@ enum CoreDataModel {
             attr("rating", .integer64AttributeType, default: 0),
             attr("flavors", .stringAttributeType, default: ""),
             attr("outcome", .stringAttributeType, default: ""),
+            attr("milk", .stringAttributeType, default: ""),
+            attr("milkMl", .doubleAttributeType),
+            attr("pressureNote", .stringAttributeType, default: ""),
+            attr("tasting", .stringAttributeType, default: ""),
             attr("costCents", .integer64AttributeType, default: 0),
             attr("baselineCents", .integer64AttributeType, default: 0),
             attr("loggedByID", .stringAttributeType, default: ""),

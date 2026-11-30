@@ -22,51 +22,55 @@ struct BeansView: View {
         let canEdit = persistence.canEdit(household)
         let active = beans.filter { !$0.archived }
         let archived = beans.filter(\.archived)
-        NavigationStack {
-            List {
-                if active.isEmpty {
-                    ContentUnavailableView("No bags yet", systemImage: "leaf",
-                                           description: Text("Add a bag to track freshness, how much is left, and what each cup really costs."))
-                }
-                ForEach(active, id: \.objectID) { b in
-                    Button { if canEdit { editing = b } } label: { BeanRow(bean: b, sym: household.symbol) }
-                        .buttonStyle(.plain)
-                        .swipeActions {
-                            if canEdit {
-                                Button("Restock") { HouseStore.restock(b, in: persistence) }.tint(Theme.cash)
-                                Button("Archive") {
-                                    b.archived = true
-                                    HouseStore.save(persistence.context)
-                                }
-                            }
-                        }
-                }
-                if !archived.isEmpty {
-                    Section {
-                        DisclosureGroup("\(archived.count) finished \(archived.count == 1 ? "bag" : "bags")", isExpanded: $showArchived) {
-                            ForEach(archived, id: \.objectID) { b in
-                                Button { if canEdit { editing = b } } label: { BeanRow(bean: b, sym: household.symbol) }
-                                    .buttonStyle(.plain)
-                                    .opacity(0.7)
-                            }
-                        }
-                    }
-                }
-            }
-            .navigationTitle("Beans")
-            .toolbar {
+        Screen {
+            HStack {
+                Eyebrow("Bean library")
+                Spacer()
                 if canEdit {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button { adding = true } label: { Label("Add bag", systemImage: "plus") }
+                    Button { adding = true } label: {
+                        Label("Add bean", systemImage: "plus").font(.subheadline.weight(.medium))
+                    }
+                    .foregroundStyle(Theme.cash)
+                }
+            }
+            if active.isEmpty {
+                VStack(spacing: 8) {
+                    BeanIcon(size: 28).foregroundStyle(Theme.muted)
+                        .frame(width: 56, height: 56)
+                        .background(Theme.line.opacity(0.5), in: RoundedRectangle(cornerRadius: 16))
+                        .padding(.bottom, 4)
+                    Text("No bags yet").font(.headline)
+                    Text(canEdit ? "Add a bag to track freshness, inventory, and real cost per cup." : "The household's owner can add bags here.")
+                        .font(.subheadline).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: .infinity)
+                .card(padding: 24)
+            }
+            ForEach(active, id: \.objectID) { b in
+                BeanCard(bean: b, sym: household.symbol, canEdit: canEdit) { editing = b }
+            }
+            if !archived.isEmpty {
+                Button { withAnimation { showArchived.toggle() } } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "chevron.right").font(.caption2).rotationEffect(.degrees(showArchived ? 90 : 0))
+                        Text("\(archived.count) archived \(archived.count == 1 ? "bag" : "bags")")
+                    }
+                    .font(.caption)
+                    .foregroundStyle(Theme.muted)
+                }
+                .buttonStyle(.plain)
+                if showArchived {
+                    ForEach(archived, id: \.objectID) { b in
+                        BeanCard(bean: b, sym: household.symbol, canEdit: canEdit) { editing = b }.opacity(0.75)
                     }
                 }
             }
-            .sheet(item: $editing) { b in
-                NavigationStack { BeanEditor(household: household, bean: b) }
-            }
-            .sheet(isPresented: $adding) {
-                NavigationStack { BeanEditor(household: household, bean: nil) }
-            }
+        }
+        .sheet(item: $editing) { b in
+            NavigationStack { BeanEditor(household: household, bean: b) }
+        }
+        .sheet(isPresented: $adding) {
+            NavigationStack { BeanEditor(household: household, bean: nil) }
         }
     }
 }
@@ -75,53 +79,89 @@ extension Bean: Identifiable {
     public var id: NSManagedObjectID { objectID }
 }
 
-struct BeanRow: View {
+struct BeanCard: View {
     @ObservedObject var bean: Bean
     let sym: String
+    let canEdit: Bool
+    let onTap: () -> Void
 
     var body: some View {
-        let stage = Freshness.stage(days: Freshness.days(since: bean.roastDate))
+        let days = Freshness.days(since: bean.roastDate)
+        let stage = Freshness.stage(days: days)
         let remaining = bean.remainingGrams
-        HStack(alignment: .top, spacing: 12) {
-            Group {
-                if let t = bean.thumbnail, let img = UIImage(data: t) {
-                    Image(uiImage: img).resizable().scaledToFill()
-                } else {
-                    Image(systemName: "leaf.fill").foregroundStyle(.secondary)
-                }
-            }
-            .frame(width: 52, height: 52)
-            .background(Color(.tertiarySystemFill))
-            .clipShape(RoundedRectangle(cornerRadius: 10))
+        let perCup = bean.centsPerGram.flatMap { cpg in bean.dose.map { Int((cpg * $0).rounded()) } }
+        let rating = BeanStats.rating(for: bean)
+        let empty = (remaining ?? 1) <= 0
+        let low = Inventory.isLow(remaining: remaining, dose: bean.dose)
+        Button(action: { if canEdit { onTap() } }) {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .top, spacing: 12) {
+                    Group {
+                        if let t = bean.thumbnail, let img = UIImage(data: t) {
+                            Image(uiImage: img).resizable().scaledToFill()
+                        } else {
+                            BeanIcon(size: 22).foregroundStyle(Theme.muted.opacity(0.6))
+                        }
+                    }
+                    .frame(width: 56, height: 56)
+                    .background(Theme.line.opacity(0.4))
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
 
-            VStack(alignment: .leading, spacing: 4) {
-                Text(bean.displayName).font(.headline)
-                let sub = [bean.roaster, bean.origin].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
-                if !sub.isEmpty { Text(sub).font(.subheadline).foregroundStyle(.secondary) }
-                HStack(spacing: 8) {
-                    if let stage, let days = Freshness.days(since: bean.roastDate) {
-                        Text("\(days)d · \(Freshness.label(stage))")
-                            .font(.caption.weight(.semibold))
-                            .padding(.horizontal, 6).padding(.vertical, 2)
-                            .background(Theme.color(for: stage).opacity(0.15), in: Capsule())
-                            .foregroundStyle(Theme.color(for: stage))
+                    VStack(alignment: .leading, spacing: 4) {
+                        if let r = bean.roaster, !r.isEmpty {
+                            Text(r).font(.caption).foregroundStyle(Theme.muted)
+                        }
+                        Text(bean.displayName).font(.headline).foregroundStyle(Theme.ink)
+                        FlowLayout(spacing: 6) {
+                            if let p = bean.process, !p.isEmpty { Pill(text: p) }
+                            if let o = bean.origin, !o.isEmpty { Pill(text: o) }
+                            if bean.decaf { Pill(text: "Decaf") }
+                            if let stage, let days {
+                                Pill(text: "\(days)d · \(Freshness.label(stage))", tint: Theme.color(for: stage),
+                                     fill: Theme.color(for: stage).opacity(0.12))
+                            }
+                        }
+                        if let rating {
+                            HStack(spacing: 3) {
+                                Image(systemName: "star.fill").font(.system(size: 10)).foregroundStyle(Theme.crema)
+                                Text("\(String(format: "%.1f", rating.average).replacingOccurrences(of: ".0", with: "")) · \(rating.shots) shots")
+                                    .font(.caption)
+                                    .foregroundStyle(Theme.muted)
+                            }
+                        }
                     }
-                    if let cpg = bean.centsPerGram, let dose = bean.dose {
-                        Text("\(Fmt.money(Int((cpg * dose).rounded()), sym))/cup").font(.caption).foregroundStyle(.secondary)
+                    Spacer(minLength: 0)
+                    if canEdit {
+                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(Theme.muted.opacity(0.6))
                     }
-                    if bean.decaf { Text("decaf").font(.caption).foregroundStyle(.secondary) }
                 }
                 if let remaining, bean.bagGrams > 0 {
-                    ProgressView(value: min(1, remaining / bean.bagGrams))
-                        .tint(Inventory.isLow(remaining: remaining, dose: bean.dose) ? Theme.red : Theme.cash)
-                    Text("\(Fmt.grams(remaining.rounded())) left of \(Fmt.grams(bean.bagGrams))")
-                        .font(.caption).foregroundStyle(.secondary)
+                    HStack(spacing: 10) {
+                        GeometryReader { g in
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(Theme.line)
+                                Capsule().fill(low ? Theme.crema : Theme.cash)
+                                    .frame(width: g.size.width * min(1, remaining / bean.bagGrams))
+                            }
+                        }
+                        .frame(height: 6)
+                        Text("\(Fmt.grams(remaining.rounded())) left" + (perCup.map { " · \(Fmt.money($0, sym))/cup" } ?? ""))
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(Theme.muted)
+                            .fixedSize()
+                    }
+                } else if let perCup {
+                    Text("\(Fmt.money(perCup, sym))/cup").font(.caption.monospacedDigit()).foregroundStyle(Theme.muted)
+                }
+                if !bean.archived && (empty || low) {
+                    Text(empty ? "Empty — restock to start a new bag and keep the history." : "Running low — about \(Int((remaining ?? 0) / max(1, bean.dose ?? 18))) cups left.")
+                        .font(.caption)
+                        .foregroundStyle(Theme.crema)
                 }
             }
-            Spacer(minLength: 0)
+            .card()
         }
-        .padding(.vertical, 4)
-        .contentShape(Rectangle())
+        .buttonStyle(PressStyle())
     }
 }
 
@@ -146,6 +186,7 @@ struct BeanEditor: View {
     @State private var tasting = ""
     @State private var notes = ""
     @State private var photo: ImageTools.Encoded?
+    @State private var removePhoto = false
     @State private var photoItem: PhotosPickerItem?
     @State private var confirmDelete = false
 
@@ -153,78 +194,85 @@ struct BeanEditor: View {
     static let roasts = ["Light", "Medium-light", "Medium", "Medium-dark", "Dark"]
 
     var body: some View {
-        Form {
-            Section {
-                TextField("Name (required)", text: $name)
-                TextField("Roaster", text: $roaster)
-                TextField("Origin", text: $origin)
-                Picker("Process", selection: $process) {
-                    Text("–").tag("")
-                    ForEach(Self.processes, id: \.self) { Text($0).tag($0) }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                FieldBlock(label: "Photo") {
+                    PhotoRow(item: $photoItem, thumbnail: photo?.thumbnail ?? (removePhoto ? nil : bean?.thumbnail),
+                             onRemove: { photo = nil; removePhoto = true; photoItem = nil })
                 }
-                Picker("Roast", selection: $roastLevel) {
-                    Text("–").tag("")
-                    ForEach(Self.roasts, id: \.self) { Text($0).tag($0) }
+                FieldBlock(label: "Roaster") { TextField("Onyx, local shop…", text: $roaster).inputBox() }
+                FieldBlock(label: "Name") { TextField("Required", text: $name).inputBox() }
+                FieldBlock(label: "Origin") { TextField("Ethiopia, blend…", text: $origin).inputBox() }
+                FieldBlock(label: "Process") {
+                    FlowLayout {
+                        ForEach(Self.processes, id: \.self) { p in
+                            Chip(title: p, selected: process == p) { process = process == p ? "" : p }
+                        }
+                    }
                 }
-                Toggle("Decaf", isOn: $decaf)
-            }
-            Section {
-                Toggle("Roast date", isOn: $hasRoastDate)
-                if hasRoastDate {
-                    DatePicker("Roasted", selection: $roastDate, displayedComponents: .date)
+                FieldBlock(label: "Roast") {
+                    FlowLayout {
+                        ForEach(Self.roasts, id: \.self) { r in
+                            Chip(title: r, selected: roastLevel == r) { roastLevel = roastLevel == r ? "" : r }
+                        }
+                    }
                 }
-            }
-            Section {
-                NumberField(title: "Bag size", value: $bag, unit: "g")
-                MoneyField(title: "Price", cents: $price, symbol: household.symbol)
-                NumberField(title: "Dose per cup", value: $dose, unit: "g")
+                Toggle("Decaf", isOn: $decaf).font(.subheadline.weight(.medium))
+                FieldBlock(label: "Roast date", hint: "Drives the freshness badge: resting, in the window, fading.") {
+                    Toggle("Known", isOn: $hasRoastDate).font(.subheadline)
+                    if hasRoastDate {
+                        DatePicker("Roasted", selection: $roastDate, in: ...Date(), displayedComponents: .date).labelsHidden()
+                    }
+                }
+                HStack(spacing: 12) {
+                    FieldBlock(label: "Bag size (g)") { NumberInput(placeholder: "340", value: $bag) }
+                    FieldBlock(label: "Price") { MoneyInput(cents: $price, symbol: household.symbol) }
+                }
+                FieldBlock(label: "Dose per cup (g)", hint: "With a bag size and price, each cup's cost is the real bean cost.") {
+                    NumberInput(placeholder: "18", value: $dose)
+                }
                 if bean != nil && (bag ?? 0) > 0 {
-                    NumberField(title: "Left in the bag", value: $remaining, unit: "g")
+                    FieldBlock(label: "Left in the bag (g)", hint: "Goes down by the dose with every cup logged against this bag.") {
+                        NumberInput(placeholder: "0", value: $remaining)
+                    }
                 }
-            } footer: {
-                Text("With a bag size, price and dose, each cup's cost is the real bean cost. Grams left go down with every cup logged against this bag.")
-            }
-            Section("Notes") {
-                TextField("Tasting notes", text: $tasting, axis: .vertical).lineLimit(1...4)
-                TextField("Notes", text: $notes, axis: .vertical).lineLimit(1...4)
-            }
-            Section {
-                PhotosPicker(selection: $photoItem, matching: .images) {
-                    Label(photo == nil && bean?.thumbnail == nil ? "Add a photo" : "Change photo", systemImage: "camera")
-                }
-                if let t = photo?.thumbnail ?? bean?.thumbnail, let img = UIImage(data: t) {
-                    Image(uiImage: img).resizable().scaledToFit().frame(maxHeight: 180)
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
-                }
-            }
-            if let bean {
-                Section {
-                    Button(bean.archived ? "Move back to active" : "Finished this bag") {
+                FieldBlock(label: "Tasting notes") { TextField("Blueberry, jasmine…", text: $tasting, axis: .vertical).lineLimit(1...4).padding(.vertical, 12).inputBox() }
+                FieldBlock(label: "Notes") { TextField("Anything else", text: $notes, axis: .vertical).lineLimit(1...4).padding(.vertical, 12).inputBox() }
+
+                Button(bean == nil ? "Add bean" : "Save", action: save)
+                    .buttonStyle(CashButtonStyle(enabled: !name.trimmingCharacters(in: .whitespaces).isEmpty))
+                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+
+                if let bean {
+                    Button("Repurchase (new bag, same beans)") {
+                        HouseStore.restock(bean, in: persistence)
+                        dismiss()
+                    }
+                    .buttonStyle(OutlineButtonStyle(tint: Theme.cash))
+                    Button(bean.archived ? "Move back to active" : "Archive this bag") {
                         bean.archived.toggle()
                         HouseStore.save(persistence.context)
                         dismiss()
                     }
-                    Button("Restock (new bag, same beans)") {
-                        HouseStore.restock(bean, in: persistence)
-                        dismiss()
-                    }
-                    Button("Delete bag", role: .destructive) { confirmDelete = true }
+                    .buttonStyle(OutlineButtonStyle())
+                    Button("Delete bag") { confirmDelete = true }
+                        .buttonStyle(OutlineButtonStyle(tint: Theme.red))
                 }
             }
+            .padding(20)
         }
-        .navigationTitle(bean == nil ? "New bag" : "Edit bag")
+        .background(Theme.paper)
+        .navigationTitle(bean == nil ? "New bean" : "Edit bean")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Save", action: save).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
-            }
+            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.tint(Theme.muted) }
         }
         .onAppear(perform: load)
         .onChange(of: photoItem) { _, item in
             Task {
                 guard let item, let data = try? await item.loadTransferable(type: Data.self) else { return }
                 photo = ImageTools.encode(data)
+                removePhoto = false
             }
         }
         .confirmationDialog("Delete this bag?", isPresented: $confirmDelete, titleVisibility: .visible) {
@@ -272,6 +320,9 @@ struct BeanEditor: View {
         if let photo {
             b.photo = photo.photo
             b.thumbnail = photo.thumbnail
+        } else if removePhoto {
+            b.photo = nil
+            b.thumbnail = nil
         }
         if bean != nil, let remaining, b.bagGrams > 0, remaining.rounded() != (b.remainingGrams ?? 0).rounded() {
             b.gramsAdjustment = Inventory.adjustment(toReach: max(0, remaining), bag: b.bagGrams, used: b.usedGrams)

@@ -5,163 +5,128 @@ import SwiftUI
 struct LogView: View {
     @Environment(\.persistence) private var persistence
     @EnvironmentObject private var identity: Identity
+    @EnvironmentObject private var nav: AppNav
     @ObservedObject var household: Household
 
     @AppStorage("log.lastMachine") private var lastMachine = ""
-    @AppStorage("log.lastBean") private var lastBean = ""
     @AppStorage("log.detailed") private var detailed = false
 
     @State private var draft = BrewDraft()
-    @State private var backdate = false
-    @State private var toast: String?
+    @State private var showWhen = false
+    @State private var showDose = false
     @State private var photoItem: PhotosPickerItem?
+    @State private var prepared = false
 
     var body: some View {
-        NavigationStack {
-            Form {
-                TodayHeader(household: household)
-
-                if !persistence.canEdit(household) {
-                    Section {
-                        Label("You can view this household but not log cups. Ask its owner for edit access.", systemImage: "eye")
-                            .foregroundStyle(.secondary)
-                    }
-                } else if household.activeMachines.isEmpty {
-                    Section {
-                        NavigationLink {
-                            MachineEditor(household: household, machine: nil)
-                        } label: {
-                            Label("Add your machine to start logging", systemImage: "plus.circle.fill")
-                        }
-                    }
-                } else {
-                    quickSection
-                    if detailed { DetailedShotSection(draft: $draft, photoItem: $photoItem) }
-                    extrasSection
-                    Section {
-                        Button(action: save) {
-                            Text(buttonTitle)
-                                .font(.headline)
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.large)
-                        .listRowBackground(Color.clear)
-                        .listRowInsets(EdgeInsets())
-                    }
+        Screen {
+            ModeToggle(detailed: $detailed)
+            if household.activeMachines.isEmpty {
+                EmptyCard(systemImage: "scalemass", title: "Add a machine first",
+                          message: "Every cup is logged against a machine so break-even tracking works.",
+                          actionTitle: "Add a machine") {
+                    nav.addMachine = true
+                    nav.tab = .setup
                 }
+            } else if detailed {
+                DetailedShotForm(household: household, draft: $draft, photoItem: $photoItem, showWhen: $showWhen)
+                Button("Save shot", action: save).buttonStyle(CashButtonStyle())
+            } else {
+                quick
+                Text("Bump the count to log a whole morning at once — great for catching up.")
+                    .font(.caption)
+                    .foregroundStyle(Theme.muted)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, 24)
             }
-            .navigationTitle("Log")
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Toggle(isOn: $detailed.animation()) {
-                        Label("Detailed shot", systemImage: "scalemass")
-                    }
-                    .toggleStyle(.button)
-                }
-            }
-            .overlay(alignment: .top) {
-                if let toast {
-                    Text(toast)
-                        .font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 10)
-                        .background(.thinMaterial, in: Capsule())
-                        .transition(.move(edge: .top).combined(with: .opacity))
-                        .padding(.top, 4)
-                }
-            }
-            .onAppear(perform: prefill)
-            .onChange(of: draft.bean) { _, bean in
-                if let d = bean?.dose { draft.dose = d }
-            }
-            .onChange(of: photoItem) { _, item in
-                Task {
-                    guard let item, let data = try? await item.loadTransferable(type: Data.self) else { return }
-                    draft.photo = ImageTools.encode(data)
-                }
+        }
+        .onAppear(perform: prepare)
+        .onChange(of: detailed) { _, d in if d && draft.method.isEmpty { draft.method = "Espresso" } }
+        .onChange(of: photoItem) { _, item in
+            Task {
+                guard let item, let data = try? await item.loadTransferable(type: Data.self) else { return }
+                draft.photo = ImageTools.encode(data)
             }
         }
     }
 
-    private var buttonTitle: String {
-        let cups = draft.count == 1 ? "1 cup" : "\(draft.count) cups"
-        if Shot.isDumped(draft.outcome) { return "Log dumped shot" }
-        return "Log \(cups)"
-    }
-
-    private var quickSection: some View {
-        Section {
-            if household.activeMachines.count > 1 {
-                Picker("Machine", selection: $draft.machine) {
-                    ForEach(household.activeMachines, id: \.objectID) { m in
-                        Text(m.displayName).tag(Optional(m))
-                    }
-                }
-            }
-            if household.activeBrewers.count > 1 {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Who made it").font(.subheadline).foregroundStyle(.secondary)
+    private var quick: some View {
+        let machines = household.activeMachines
+        let brewers = household.activeBrewers
+        let beans = household.sortedBeans.filter { !$0.archived }
+        return VStack(alignment: .leading, spacing: 24) {
+            if machines.count > 1 {
+                FieldBlock(label: "Machine") {
                     FlowLayout {
-                        ForEach(household.activeBrewers, id: \.objectID) { b in
-                            Chip(title: b.displayName, selected: draft.brewer == b) { draft.brewer = b }
+                        ForEach(machines, id: \.objectID) { m in
+                            Chip(title: m.displayName, selected: draft.machine == m) { draft.machine = m }
                         }
                     }
                 }
-                .padding(.vertical, 4)
             }
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Drink").font(.subheadline).foregroundStyle(.secondary)
+            FieldBlock(label: "How many cups?", hint: "Tap the number to type a total, e.g. 120 to bring in a paper backlog.") {
+                CupStepper(value: $draft.count)
+            }
+            if !brewers.isEmpty {
+                FieldBlock(label: "Who made it?", hint: "Optional — tap to select") {
+                    BrewerChips(brewers: brewers, selection: $draft.brewer)
+                }
+            }
+            FieldBlock(label: "Drink type", hint: "Optional") {
                 FlowLayout {
                     ForEach(Shot.drinks, id: \.self) { d in
                         Chip(title: d, selected: draft.drink == d) { draft.drink = draft.drink == d ? "" : d }
                     }
                 }
             }
-            .padding(.vertical, 4)
-            Stepper(value: $draft.count, in: 1...Limits.maxCups) {
-                LabeledContent("Cups", value: "\(draft.count)")
-            }
-            let beans = household.sortedBeans.filter { !$0.archived }
             if !beans.isEmpty {
-                Picker("Beans", selection: $draft.bean) {
-                    Text("None").tag(Bean?.none)
-                    ForEach(beans, id: \.objectID) { b in
-                        Text(b.displayName).tag(Optional(b))
+                FieldBlock(label: "Beans", hint: beanHint) {
+                    BeanChips(beans: beans, selection: $draft.bean)
+                    if draft.bean != nil {
+                        if showDose {
+                            NumberInput(placeholder: "\(Fmt.number(draft.bean?.dose ?? 18)) g per cup", value: $draft.dose)
+                                .padding(.top, 4)
+                        } else {
+                            Button("Adjust grams per cup") { showDose = true }
+                                .font(.subheadline)
+                                .foregroundStyle(Theme.muted)
+                                .padding(.top, 2)
+                        }
                     }
                 }
             }
-        }
-    }
-
-    private var extrasSection: some View {
-        Section {
-            TextField("Note", text: $draft.note, axis: .vertical)
-                .lineLimit(1...4)
-            Toggle("Made earlier", isOn: $backdate.animation())
-            if backdate {
-                DatePicker("When", selection: $draft.date, in: ...Date())
+            FieldBlock(label: "Note", hint: "Optional") {
+                TextField("New beans, guest, etc.", text: $draft.note).inputBox()
             }
+            WhenField(show: $showWhen, date: $draft.date)
+            Button("Log \(draft.count) \(draft.count == 1 ? "coffee" : "coffees")", action: save)
+                .buttonStyle(CashButtonStyle())
         }
+        .card()
     }
 
-    private func prefill() {
+    private var beanHint: String {
+        guard let b = draft.bean else { return "Optional — pick the bag you pulled for real cost & inventory" }
+        let dose = draft.dose ?? b.dose
+        if let cpg = b.centsPerGram, let dose {
+            return "\(Fmt.number(dose))g · \(Fmt.money(Int((cpg * dose).rounded()), household.symbol))/cup · counts down the bag"
+        }
+        return (dose.map { "\(Fmt.number($0))g · " } ?? "") + "set a price & bag size to cost it"
+    }
+
+    private func prepare() {
+        guard !prepared else { return }
+        prepared = true
         let machines = household.activeMachines
-        if draft.machine == nil || !(draft.machine.map { m in machines.contains(m) } ?? false) {
-            draft.machine = machines.first { $0.uuid?.uuidString == lastMachine } ?? machines.first
-        }
-        if draft.brewer == nil {
-            draft.brewer = HouseStore.me(in: household, memberID: identity.userID) ?? household.activeBrewers.first
-        }
-        if draft.bean == nil, let b = household.sortedBeans.first(where: { !$0.archived && $0.uuid?.uuidString == lastBean }) {
-            draft.bean = b
-        }
-        if detailed && draft.method.isEmpty { draft.method = "Espresso" }
+        draft.machine = machines.first { $0.uuid?.uuidString == lastMachine } ?? machines.first
+        draft.brewer = HouseStore.me(in: household, memberID: identity.userID)
+        if detailed { draft.method = "Espresso" }
     }
 
     private func save() {
         var d = draft
-        if !backdate { d.date = Date() }
+        if !showWhen { d.date = Date() }
+        if d.machine == nil { d.machine = household.activeMachines.first }
         if !detailed {
             d.method = ""
             d.yield = nil
@@ -173,198 +138,423 @@ struct LogView: View {
             d.rating = 0
             d.flavors = []
             d.outcome = ""
+            d.milk = ""
+            d.milkMl = nil
+            d.pressureNote = ""
+            d.tasting = [:]
             d.photo = nil
+            if !showDose { d.dose = nil }
+        } else {
+            d.count = 1
         }
         let brew = HouseStore.log(d, in: household, by: identity.userID, persistence: persistence)
         lastMachine = d.machine?.uuid?.uuidString ?? ""
-        lastBean = d.bean?.uuid?.uuidString ?? ""
         UINotificationFeedbackGenerator().notificationOccurred(.success)
-        show(brew.isDumped ? "Dumped shot logged" : "Saved · \(Fmt.money(brew.savingsCents, household.symbol, sign: true))")
-
+        if detailed {
+            nav.flash(brew.isDumped ? "Dumped shot logged" : "Shot saved")
+        } else {
+            nav.flash("Logged \(d.count) \(d.count == 1 ? "coffee" : "coffees")")
+        }
         let keep = draft
         draft = BrewDraft()
         draft.machine = keep.machine
         draft.brewer = keep.brewer
-        draft.bean = keep.bean
         draft.method = keep.method
-        draft.drink = keep.drink
-        draft.dose = keep.bean?.dose ?? keep.dose
-        draft.grind = keep.grind
         photoItem = nil
-        backdate = false
-    }
-
-    private func show(_ text: String) {
-        withAnimation { toast = text }
-        Task {
-            try? await Task.sleep(for: .seconds(2))
-            withAnimation { toast = nil }
-        }
+        showWhen = false
+        showDose = false
+        nav.tab = .ledger
     }
 }
 
-/// Today's cups and savings at the top of the log screen.
-private struct TodayHeader: View {
-    @ObservedObject var household: Household
-    @FetchRequest private var today: FetchedResults<Brew>
-
-    init(household: Household) {
-        self.household = household
-        let r = NSFetchRequest<Brew>(entityName: "Brew")
-        r.predicate = NSPredicate(format: "household == %@ AND brewedAt >= %@", household, Calendar.current.startOfDay(for: Date()) as NSDate)
-        r.sortDescriptors = [NSSortDescriptor(key: "brewedAt", ascending: false)]
-        _today = FetchRequest(fetchRequest: r)
-    }
+/// Quick | Detailed shot, as a segmented pill.
+struct ModeToggle: View {
+    @Binding var detailed: Bool
 
     var body: some View {
-        let kept = today.filter { !$0.isDumped }
-        let cups = kept.reduce(0) { $0 + $1.cups }
-        let saved = kept.reduce(0) { $0 + $1.savingsCents }
-        Section {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Today").font(.caption).foregroundStyle(.secondary)
-                    Text(cups == 1 ? "1 cup" : "\(cups) cups").font(.title2.bold())
-                }
-                Spacer()
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text("Saved").font(.caption).foregroundStyle(.secondary)
-                    Text(Fmt.money(saved, household.symbol)).font(.title2.bold()).foregroundStyle(Theme.cash)
+        HStack(spacing: 4) {
+            segment("Quick", active: !detailed) { detailed = false }
+            segment("Detailed shot", active: detailed) { detailed = true }
+        }
+        .padding(4)
+        .background(Theme.line.opacity(0.4), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private func segment(_ title: String, active: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: { withAnimation(.easeOut(duration: 0.15), action) }) {
+            Text(title)
+                .font(.subheadline.weight(.medium))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 10)
+                .background(active ? Theme.card : Color.clear, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .shadow(color: active ? .black.opacity(0.06) : .clear, radius: 6, y: 2)
+                .foregroundStyle(active ? Theme.ink : Theme.muted)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+struct BrewerChips: View {
+    let brewers: [Brewer]
+    @Binding var selection: Brewer?
+
+    var body: some View {
+        FlowLayout {
+            ForEach(brewers, id: \.objectID) { b in
+                Chip(title: b.displayName, selected: selection == b, dot: Color(hexString: b.colorHex)) {
+                    selection = selection == b ? nil : b
                 }
             }
-            .padding(.vertical, 4)
         }
     }
 }
 
-struct DetailedShotSection: View {
-    @Binding var draft: BrewDraft
-    @Binding var photoItem: PhotosPickerItem?
+struct BeanChips: View {
+    let beans: [Bean]
+    @Binding var selection: Bean?
 
     var body: some View {
-        Section("Shot") {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Method").font(.subheadline).foregroundStyle(.secondary)
+        FlowLayout {
+            ForEach(beans, id: \.objectID) { b in
+                let roaster = b.roaster ?? ""
+                Chip(title: roaster.isEmpty ? b.displayName : "\(roaster) · \(b.displayName)", selected: selection == b) {
+                    selection = selection == b ? nil : b
+                }
+            }
+        }
+    }
+}
+
+/// "Logging for now — change time?" that opens a date picker.
+struct WhenField: View {
+    @Binding var show: Bool
+    @Binding var date: Date
+
+    var body: some View {
+        if show {
+            FieldBlock(label: "When") {
+                DatePicker("When", selection: $date, in: ...Date())
+                    .labelsHidden()
+                    .tint(Theme.cash)
+            }
+        } else {
+            Button("Logging for now — change time?") {
+                date = Date()
+                show = true
+            }
+            .font(.subheadline)
+            .foregroundStyle(Theme.muted)
+        }
+    }
+}
+
+/// Every detailed-shot field, in the web app's four cards. Also used to edit a cup.
+struct DetailedShotForm: View {
+    @ObservedObject var household: Household
+    @Binding var draft: BrewDraft
+    @Binding var photoItem: PhotosPickerItem?
+    @Binding var showWhen: Bool
+    var existingThumbnail: Data? = nil
+
+    var body: some View {
+        methodCard
+        extractionCard
+        qualityCard
+        extrasCard
+    }
+
+    private var methodCard: some View {
+        let machines = household.activeMachines
+        return VStack(alignment: .leading, spacing: 20) {
+            FieldBlock(label: "Method") {
                 FlowLayout {
                     ForEach(Shot.methods, id: \.self) { m in
                         Chip(title: m, selected: draft.method == m) { draft.method = m }
                     }
                 }
             }
-            .padding(.vertical, 4)
-            ShotTimer(seconds: $draft.seconds, preinfusion: $draft.preinfusion)
-            NumberField(title: "Dose", value: $draft.dose, unit: "g")
-            NumberField(title: "Yield", value: $draft.yield, unit: "g")
-            if let r = Shot.ratio(dose: draft.dose, yield: draft.yield) {
-                LabeledContent("Ratio", value: "1:\(String(format: "%.1f", r))")
+            FieldBlock(label: "Drink type", hint: "Optional") {
+                FlowLayout {
+                    ForEach(Shot.drinks, id: \.self) { d in
+                        Chip(title: d, selected: draft.drink == d) { draft.drink = draft.drink == d ? "" : d }
+                    }
+                }
             }
-            NumberField(title: "Time", value: $draft.seconds, unit: "s")
-            HStack {
-                Text("Grind")
-                Spacer()
-                TextField("–", text: $draft.grind)
-                    .multilineTextAlignment(.trailing)
-                    .frame(maxWidth: 110)
-            }
-            NumberField(title: "Temperature", value: $draft.tempC, unit: "°C")
-            NumberField(title: "TDS", value: $draft.tds, unit: "%")
-            if let ey = Shot.extractionYield(tds: draft.tds, dose: draft.dose, yield: draft.yield) {
-                LabeledContent("Extraction", value: String(format: "%.1f%%", ey))
+            if machines.count > 1 {
+                FieldBlock(label: "Machine") {
+                    FlowLayout {
+                        ForEach(machines, id: \.objectID) { m in
+                            Chip(title: m.displayName, selected: draft.machine == m) { draft.machine = m }
+                        }
+                    }
+                }
             }
         }
-        Section("How was it?") {
-            StarRating(rating: $draft.rating)
-            FlowLayout {
-                ForEach(Shot.Outcome.allCases) { o in
-                    Chip(title: o.label, selected: draft.outcome == o.rawValue) {
-                        draft.outcome = draft.outcome == o.rawValue ? "" : o.rawValue
-                    }
+        .card()
+    }
+
+    private var extractionCard: some View {
+        let beans = household.sortedBeans.filter { !$0.archived || $0 == draft.bean }
+        let recipe = draft.bean.flatMap(BeanStats.recipe(for:))
+        return VStack(alignment: .leading, spacing: 20) {
+            Eyebrow("Extraction")
+            HStack(spacing: 12) {
+                FieldBlock(label: "Dose in (g)") { NumberInput(placeholder: Fmt.number(draft.bean?.dose ?? 18), value: $draft.dose) }
+                FieldBlock(label: "Yield out (g)") { NumberInput(placeholder: "36", value: $draft.yield) }
+            }
+            if let r = Shot.ratio(dose: draft.dose, yield: draft.yield) {
+                (Text("Ratio ").foregroundStyle(Theme.muted) + Text("1:\(String(format: "%.1f", r))").fontWeight(.semibold))
+                    .font(.subheadline.monospacedDigit())
+                    .padding(.top, -8)
+            }
+            ShotTimer(seconds: $draft.seconds)
+            if !beans.isEmpty {
+                FieldBlock(label: "Bean", hint: beanCostHint) {
+                    BeanChips(beans: beans, selection: $draft.bean)
                 }
             }
-            .padding(.vertical, 4)
-            FlowLayout {
-                ForEach(Shot.flavors, id: \.self) { f in
-                    Chip(title: f, selected: draft.flavors.contains(f)) {
-                        if let i = draft.flavors.firstIndex(of: f) { draft.flavors.remove(at: i) } else { draft.flavors.append(f) }
+            if let recipe {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("LAST DIALED-IN").font(.system(size: 10, weight: .bold)).tracking(0.5).foregroundStyle(Theme.cash.opacity(0.8))
+                        Text(Shot.summary(dose: recipe.dose, yield: recipe.yield, seconds: recipe.seconds, grind: recipe.grind))
+                            .font(.subheadline.monospacedDigit()).lineLimit(1)
                     }
+                    Spacer()
+                    Button("Use") {
+                        draft.dose = recipe.dose
+                        draft.yield = recipe.yield
+                        draft.grind = recipe.grind
+                        draft.tempC = recipe.tempC
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.cash)
                 }
+                .padding(12)
+                .background(Theme.cash.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.cash.opacity(0.2), lineWidth: 1))
             }
-            .padding(.vertical, 4)
+            HStack(spacing: 12) {
+                FieldBlock(label: "Grind setting") { TextField("2.4", text: $draft.grind).inputBox() }
+                FieldBlock(label: "Water temp (°C)") { NumberInput(placeholder: "93", value: $draft.tempC) }
+            }
+            HStack(spacing: 12) {
+                FieldBlock(label: "Pre-infusion (s)") { NumberInput(placeholder: "5", value: $draft.preinfusion) }
+                FieldBlock(label: "Pressure / note") { TextField("9 bar", text: $draft.pressureNote).inputBox() }
+            }
+            FieldBlock(label: "TDS %", hint: Shot.extractionYield(tds: draft.tds, dose: draft.dose, yield: draft.yield)
+                        .map { "Extraction yield ≈ \(String(format: "%.1f", $0))%" } ?? "For refractometer users") {
+                NumberInput(placeholder: "9.0", value: $draft.tds)
+            }
             if let tip = Shot.tip(method: draft.method, dose: draft.dose, yield: draft.yield, seconds: draft.seconds,
                                   rating: draft.rating, outcome: draft.outcome) {
-                Label(tip.text, systemImage: tip.tone == .good ? "checkmark.seal.fill" : "lightbulb.fill")
-                    .foregroundStyle(tip.tone == .good ? Theme.cash : Theme.amber)
+                let tint = tip.tone == .good ? Theme.cash : Theme.crema
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: "bolt.fill").font(.caption).foregroundStyle(tint).padding(.top, 2)
+                    Text(tip.text).font(.subheadline)
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(tint.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(tint.opacity(0.25), lineWidth: 1))
+            }
+        }
+        .card()
+    }
+
+    private var beanCostHint: String {
+        guard let b = draft.bean, let cpg = b.centsPerGram, let dose = draft.dose ?? b.dose else { return "Optional" }
+        return "\(Fmt.money(Int((cpg * dose).rounded()), household.symbol))/cup · counts down the bag"
+    }
+
+    private var qualityCard: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            Eyebrow("Quality")
+            FieldBlock(label: "Rating") { Stars(rating: $draft.rating) }
+            FieldBlock(label: "Taste") {
+                VStack(spacing: 12) {
+                    ForEach(Shot.tastingKeys, id: \.key) { t in
+                        TasteSlider(label: t.label, value: Binding(
+                            get: { draft.tasting[t.key] ?? 0 },
+                            set: { draft.tasting[t.key] = $0 }
+                        ))
+                    }
+                }
+            }
+            FieldBlock(label: "Flavor notes") {
+                FlowLayout {
+                    ForEach(Shot.flavors, id: \.self) { f in
+                        Chip(title: f, selected: draft.flavors.contains(f)) {
+                            if let i = draft.flavors.firstIndex(of: f) { draft.flavors.remove(at: i) } else { draft.flavors.append(f) }
+                        }
+                    }
+                }
+            }
+            FieldBlock(label: "Outcome") {
+                FlowLayout {
+                    ForEach(Shot.Outcome.allCases) { o in
+                        Chip(title: o.label, selected: draft.outcome == o.rawValue) {
+                            draft.outcome = draft.outcome == o.rawValue ? "" : o.rawValue
+                        }
+                    }
+                }
+            }
+            FieldBlock(label: "Shot photo", hint: "Latte art, the puck, whatever.") {
+                PhotoRow(item: $photoItem, thumbnail: shownThumbnail, onRemove: shownThumbnail == nil ? nil : removePhoto)
+            }
+        }
+        .card()
+    }
+
+    private var shownThumbnail: Data? {
+        draft.photo?.thumbnail ?? (draft.removePhoto ? nil : existingThumbnail)
+    }
+
+    private func removePhoto() {
+        draft.photo = nil
+        draft.removePhoto = true
+        photoItem = nil
+    }
+
+    private var extrasCard: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            FieldBlock(label: "Milk", hint: "Optional") {
+                FlowLayout {
+                    ForEach(Shot.milks, id: \.self) { m in
+                        Chip(title: m, selected: (draft.milk.isEmpty ? "None" : draft.milk) == m) {
+                            draft.milk = m == "None" ? "" : m
+                        }
+                    }
+                }
+                if !draft.milk.isEmpty {
+                    NumberInput(placeholder: "Milk (ml)", value: $draft.milkMl).padding(.top, 4)
+                }
+            }
+            let brewers = household.activeBrewers
+            if !brewers.isEmpty {
+                FieldBlock(label: "Who made it?", hint: "Optional") {
+                    BrewerChips(brewers: brewers, selection: $draft.brewer)
+                }
+            }
+            FieldBlock(label: "Note", hint: "Optional") {
+                TextField("Dialed in, tweak grind finer…", text: $draft.note).inputBox()
+            }
+            WhenField(show: $showWhen, date: $draft.date)
+        }
+        .card()
+    }
+}
+
+struct TasteSlider: View {
+    let label: String
+    @Binding var value: Int
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(label).font(.subheadline).frame(width: 92, alignment: .leading)
+            Slider(value: Binding(get: { Double(value) }, set: { value = Int($0.rounded()) }), in: 0...5, step: 1)
+                .tint(Theme.crema)
+            Text(value > 0 ? "\(value)" : "–").font(.subheadline.monospacedDigit()).foregroundStyle(Theme.muted)
+                .frame(width: 16, alignment: .trailing)
+        }
+    }
+}
+
+/// Big tap-to-time tile: tap to start, tap to stop, tap again to resume.
+struct ShotTimer: View {
+    @Binding var seconds: Double?
+    @State private var started: Date?
+    @State private var base: Double = 0
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Shot time").font(.subheadline.weight(.medium))
+            Button(action: toggle) {
+                TimelineView(.periodic(from: .now, by: 0.1)) { ctx in
+                    let value = started.map { base + ctx.date.timeIntervalSince($0) } ?? (seconds ?? 0)
+                    VStack(spacing: 4) {
+                        Text(String(format: "%.1fs", value))
+                            .font(.system(size: 36, weight: .bold).monospacedDigit())
+                        Text(started != nil ? "Tap to stop" : (value > 0 ? "Tap to resume" : "Tap to start"))
+                            .font(.caption.weight(.medium))
+                            .opacity(0.75)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 24)
+                    .background(started != nil ? Theme.crema : Theme.line.opacity(0.4),
+                                in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .foregroundStyle(started != nil ? Color.white : Theme.ink)
+                }
+            }
+            .buttonStyle(PressStyle())
+            if started == nil, (seconds ?? 0) > 0 {
+                Button("Reset timer") { seconds = nil }
                     .font(.subheadline)
+                    .foregroundStyle(Theme.muted)
             }
-            PhotosPicker(selection: $photoItem, matching: .images) {
-                Label(draft.photo == nil ? "Add a photo" : "Change photo", systemImage: "camera")
+        }
+    }
+
+    private func toggle() {
+        if let s = started {
+            seconds = ((base + Date().timeIntervalSince(s)) * 10).rounded() / 10
+            started = nil
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        } else {
+            base = seconds ?? 0
+            started = Date()
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        }
+    }
+}
+
+/// Thumbnail tile with "Add a photo" / "Change photo" / "Remove photo".
+struct PhotoRow: View {
+    @Binding var item: PhotosPickerItem?
+    let thumbnail: Data?
+    var onRemove: (() -> Void)?
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Group {
+                if let t = thumbnail, let img = UIImage(data: t) {
+                    Image(uiImage: img).resizable().scaledToFill()
+                } else {
+                    Image(systemName: "camera").font(.title3).foregroundStyle(Theme.muted.opacity(0.6))
+                }
             }
-            if let thumb = draft.photo?.thumbnail, let img = UIImage(data: thumb) {
-                Image(uiImage: img)
-                    .resizable()
-                    .scaledToFill()
-                    .frame(height: 160)
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
+            .frame(width: 64, height: 64)
+            .background(Theme.line.opacity(0.4))
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            VStack(alignment: .leading, spacing: 4) {
+                PhotosPicker(selection: $item, matching: .images) {
+                    Text(thumbnail == nil ? "Add a photo" : "Change photo")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(Theme.cash)
+                }
+                if thumbnail != nil, let onRemove {
+                    Button("Remove photo", action: onRemove)
+                        .font(.caption)
+                        .foregroundStyle(Theme.muted)
+                }
             }
         }
     }
 }
 
-/// Big tap-to-time shot timer. "First drip" splits pre-infusion off the
-/// running clock without stopping it.
-struct ShotTimer: View {
-    @Binding var seconds: Double?
-    @Binding var preinfusion: Double?
-    @State private var started: Date?
-
-    var body: some View {
-        VStack(spacing: 10) {
-            TimelineView(.periodic(from: .now, by: 0.1)) { ctx in
-                let value = started.map { ctx.date.timeIntervalSince($0) } ?? (seconds ?? 0)
-                Text(String(format: "%.1f s", value))
-                    .font(.system(size: 44, weight: .bold, design: .rounded).monospacedDigit())
-                    .foregroundStyle(started == nil ? Color.primary : Theme.crema)
-                    .frame(maxWidth: .infinity)
-            }
-            HStack {
-                Button {
-                    toggle()
-                } label: {
-                    Label(started == nil ? "Start" : "Stop", systemImage: started == nil ? "play.fill" : "stop.fill")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                if started != nil {
-                    Button {
-                        if let s = started { preinfusion = (Date().timeIntervalSince(s) * 10).rounded() / 10 }
-                    } label: {
-                        Text("First drip").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.bordered)
-                } else if seconds != nil {
-                    Button("Reset") {
-                        seconds = nil
-                        preinfusion = nil
-                    }
-                    .buttonStyle(.bordered)
-                }
-            }
-            if let p = preinfusion {
-                Text("Pre-infusion \(String(format: "%.1f", p)) s").font(.caption).foregroundStyle(.secondary)
-            }
-        }
-        .padding(.vertical, 6)
+/// Rating, shot count and recipe memory for a bag, from its logged cups.
+enum BeanStats {
+    static func recipe(for bean: Bean) -> Shot.Recipe? {
+        Shot.bestRecipe((bean.brews ?? []).map {
+            Shot.RecipeShot(dose: $0.dose, yield: $0.yield, seconds: $0.time, grind: $0.grind ?? "",
+                            tempC: $0.tempC?.doubleValue, rating: Int($0.rating), outcome: $0.outcome ?? "", date: $0.date)
+        })
     }
 
-    private func toggle() {
-        if let s = started {
-            seconds = (Date().timeIntervalSince(s) * 10).rounded() / 10
-            started = nil
-            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-        } else {
-            preinfusion = nil
-            started = Date()
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        }
+    static func rating(for bean: Bean) -> (average: Double, shots: Int)? {
+        let rated = (bean.brews ?? []).filter { $0.rating > 0 }
+        guard !rated.isEmpty else { return nil }
+        return (Double(rated.reduce(0) { $0 + Int($1.rating) }) / Double(rated.count), (bean.brews ?? []).count)
     }
 }

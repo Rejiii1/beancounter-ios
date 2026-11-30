@@ -105,6 +105,25 @@ final class ShotTests: XCTestCase {
         XCTAssertEqual(Shot.splitFlavors(Shot.joinFlavors(["Nutty", "Choc, dark"])), ["Nutty", "Choc  dark"])
     }
 
+    func testTastingRoundTrip() {
+        let s = Shot.encodeTasting(["acidity": 3, "body": 0, "balance": 9])
+        XCTAssertEqual(Shot.decodeTasting(s), ["acidity": 3, "balance": 5])
+        XCTAssertEqual(Shot.encodeTasting([:]), "")
+        XCTAssertEqual(Shot.decodeTasting("not json"), [:])
+    }
+
+    func testBestRecipePrefersRatingThenKeeper() {
+        let now = Date()
+        let shots = [
+            Shot.RecipeShot(dose: 18, yield: 40, seconds: 25, grind: "3", tempC: nil, rating: 3, outcome: "keeper", date: now),
+            Shot.RecipeShot(dose: 18, yield: 36, seconds: 29, grind: "2.2", tempC: 93, rating: 5, outcome: "sour", date: now.addingTimeInterval(-60)),
+            Shot.RecipeShot(dose: 18.5, yield: 38, seconds: 28, grind: "2.4", tempC: 94, rating: 5, outcome: "", date: now.addingTimeInterval(-120)),
+            Shot.RecipeShot(dose: nil, yield: 38, seconds: 28, grind: "1", tempC: nil, rating: 5, outcome: "", date: now),
+        ]
+        XCTAssertEqual(Shot.bestRecipe(shots)?.grind, "2.4")
+        XCTAssertNil(Shot.bestRecipe([]))
+    }
+
     func testCostOrder() {
         XCTAssertEqual(Cost.perCup(override: 10, beanPriceCents: 2000, beanBagGrams: 250, dose: 18, machineCents: 30, householdDefault: 45), 10)
         XCTAssertEqual(Cost.perCup(override: nil, beanPriceCents: 2000, beanBagGrams: 250, dose: 18, machineCents: 30, householdDefault: 45), 144)

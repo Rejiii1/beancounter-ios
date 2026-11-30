@@ -18,6 +18,10 @@ struct BrewDraft {
     var rating = 0
     var flavors: [String] = []
     var outcome = ""
+    var milk = ""
+    var milkMl: Double?
+    var pressureNote = ""
+    var tasting: [String: Int] = [:]
     var costOverride: Int?
     var machine: Machine?
     var bean: Bean?
@@ -43,6 +47,10 @@ struct BrewDraft {
         rating = Int(b.rating)
         flavors = b.flavorList
         outcome = b.outcome ?? ""
+        milk = b.milk ?? ""
+        milkMl = b.milkMl?.doubleValue
+        pressureNote = b.pressureNote ?? ""
+        tasting = b.tasteScores
         machine = b.machine
         bean = b.bean
         brewer = b.brewer
@@ -220,6 +228,10 @@ enum HouseStore {
         b.rating = Int64(min(5, max(0, d.rating)))
         b.flavors = Shot.joinFlavors(d.flavors)
         b.outcome = d.outcome
+        b.milk = d.milk == "None" ? "" : Clean.text(d.milk, max: 30)
+        b.milkMl = (b.milk ?? "").isEmpty ? nil : Clean.grams(d.milkMl).map { NSNumber(value: $0) }
+        b.pressureNote = Clean.text(d.pressureNote, max: Limits.nameChars)
+        b.tasting = Shot.encodeTasting(d.tasting)
         b.machine = d.machine
         b.bean = d.bean
         b.brewer = d.brewer
@@ -341,7 +353,9 @@ enum HouseStore {
                                tempC: $0.tempC?.doubleValue, grind: $0.grind ?? "", tdsPercent: $0.tdsPercent?.doubleValue,
                                rating: Int($0.rating), flavors: $0.flavorList, outcome: $0.outcome ?? "",
                                costCents: Int($0.costCents), baselineCents: Int($0.baselineCents), photo: $0.photo,
-                               machineID: $0.machine?.uuid, beanID: $0.bean?.uuid, brewerID: $0.brewer?.uuid)
+                               machineID: $0.machine?.uuid, beanID: $0.bean?.uuid, brewerID: $0.brewer?.uuid,
+                               milk: $0.milk, milkMl: $0.milkMl?.doubleValue, pressureNote: $0.pressureNote,
+                               tasting: $0.tasteScores.isEmpty ? nil : $0.tasteScores)
         }
         return try BackupFile(household: dto).encoded()
     }
@@ -460,6 +474,10 @@ enum HouseStore {
             o.rating = Int64(b.rating)
             o.flavors = Shot.joinFlavors(b.flavors)
             o.outcome = b.outcome
+            o.milk = b.milk ?? ""
+            o.milkMl = b.milkMl.map { NSNumber(value: $0) }
+            o.pressureNote = b.pressureNote ?? ""
+            o.tasting = Shot.encodeTasting(b.tasting ?? [:])
             o.costCents = Int64(b.costCents)
             o.baselineCents = Int64(b.baselineCents)
             if let p = b.photo, let e = ImageTools.encode(p) {

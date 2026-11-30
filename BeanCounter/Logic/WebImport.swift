@@ -70,6 +70,10 @@ enum WebImport {
         var temp_c: Double?
         var grind_setting: Flex?
         var tds_pct: Double?
+        var milk_type: Flex?
+        var milk_ml: Double?
+        var pressure_note: Flex?
+        var tasting: Flex?
         var rating: Double?
         var flavor_tags: Flex?
         var outcome: Flex?
@@ -142,7 +146,9 @@ enum WebImport {
                 flavors: flavors(b.flavor_tags?.value), outcome: b.outcome?.value ?? "",
                 costCents: int(b.cost_cents) ?? 0, baselineCents: int(b.baseline_price_cents) ?? 0, photo: nil,
                 machineID: b.machine_id.map { id("machine", $0) }, beanID: b.bean_id.map { id("bean", $0) },
-                brewerID: b.user_id.map { id("user", $0) }
+                brewerID: b.user_id.map { id("user", $0) },
+                milk: b.milk_type?.value, milkMl: b.milk_ml, pressureNote: b.pressure_note?.value,
+                tasting: b.tasting.map { Shot.decodeTasting($0.value) }
             )
         }
         h.beans = (e.beans ?? []).map { b -> BackupFile.BeanDTO in
