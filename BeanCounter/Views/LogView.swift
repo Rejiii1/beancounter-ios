@@ -167,31 +167,17 @@ struct LogView: View {
     }
 }
 
-/// Quick | Detailed shot, as a segmented pill.
+/// Quick | Detailed shot.
 struct ModeToggle: View {
     @Binding var detailed: Bool
 
     var body: some View {
-        HStack(spacing: 4) {
-            segment("Quick", active: !detailed) { detailed = false }
-            segment("Detailed shot", active: detailed) { detailed = true }
+        Picker("Mode", selection: $detailed.animation(.easeOut(duration: 0.15))) {
+            Text("Quick").tag(false)
+            Text("Detailed shot").tag(true)
         }
-        .padding(4)
-        .background(Theme.line.opacity(0.4), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-    }
-
-    private func segment(_ title: String, active: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: { withAnimation(.easeOut(duration: 0.15), action) }) {
-            Text(title)
-                .font(.subheadline.weight(.medium))
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 10)
-                .background(active ? Theme.card : Color.clear, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .shadow(color: active ? .black.opacity(0.06) : .clear, radius: 6, y: 2)
-                .foregroundStyle(active ? Theme.ink : Theme.muted)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
+        .pickerStyle(.segmented)
+        .controlSize(.large)
     }
 }
 

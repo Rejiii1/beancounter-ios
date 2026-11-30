@@ -146,6 +146,7 @@ struct Chip: View {
 
 /// Scales down a touch on press, like the web app's active:scale.
 struct PressStyle: ButtonStyle {
+    @ViewBuilder
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
@@ -156,30 +157,41 @@ struct PressStyle: ButtonStyle {
 struct CashButtonStyle: ButtonStyle {
     var enabled = true
 
+    @ViewBuilder
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
+        let label = configuration.label
             .font(.body.weight(.semibold))
             .frame(maxWidth: .infinity)
             .padding(.vertical, 16)
-            .background(Theme.cash.opacity(enabled ? (configuration.isPressed ? 0.85 : 1) : 0.5),
-                        in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .foregroundStyle(.white)
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+        if #available(iOS 26.0, *) {
+            label
+                .glassEffect(.regular.tint(Theme.cash.opacity(enabled ? 1 : 0.5)).interactive(), in: .capsule)
+        } else {
+            label
+                .background(Theme.cash.opacity(enabled ? (configuration.isPressed ? 0.85 : 1) : 0.5), in: Capsule())
+                .scaleEffect(configuration.isPressed ? 0.98 : 1)
+        }
     }
 }
 
 struct OutlineButtonStyle: ButtonStyle {
     var tint: Color = Theme.ink
 
+    @ViewBuilder
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
+        let label = configuration.label
             .font(.body.weight(.medium))
             .frame(maxWidth: .infinity)
-            .frame(minHeight: 46)
-            .background(configuration.isPressed ? Theme.line.opacity(0.4) : Theme.card,
-                        in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Theme.line, lineWidth: 1))
+            .frame(minHeight: 48)
             .foregroundStyle(tint)
+        if #available(iOS 26.0, *) {
+            label.glassEffect(.regular.interactive(), in: .capsule)
+        } else {
+            label
+                .background(configuration.isPressed ? Theme.line.opacity(0.4) : Theme.card, in: Capsule())
+                .overlay(Capsule().stroke(Theme.line, lineWidth: 1))
+        }
     }
 }
 

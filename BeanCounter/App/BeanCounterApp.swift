@@ -99,40 +99,41 @@ final class AppNav: ObservableObject {
 
 struct MainTabs: View {
     @Environment(\.persistence) private var persistence
-    @EnvironmentObject private var identity: Identity
     @ObservedObject var household: Household
     @StateObject private var nav = AppNav(tab: Demo.tab ?? .ledger)
 
     var body: some View {
         let canLog = persistence.canEdit(household)
-        let tabs = AppTab.allCases.filter { $0 != .log || canLog }
-        VStack(spacing: 0) {
-            AppHeader(household: household)
-            ZStack {
-                switch nav.tab {
-                case .ledger: LedgerView(household: household)
-                case .log: LogView(household: household)
-                case .beans: BeansView(household: household)
-                case .history: HistoryView(household: household)
-                case .setup: SettingsView(household: household)
-                }
+        TabView(selection: $nav.tab) {
+            TabScreen(household: household, title: household.displayName) { LedgerView(household: household) }
+                .tabItem { Label("Ledger", systemImage: "chart.bar.fill") }
+                .tag(AppTab.ledger)
+            if canLog {
+                TabScreen(household: household, title: "Log") { LogView(household: household) }
+                    .tabItem { Label("Log", systemImage: "cup.and.saucer.fill") }
+                    .tag(AppTab.log)
             }
-            .frame(maxHeight: .infinity)
+            TabScreen(household: household, title: "Beans") { BeansView(household: household) }
+                .tabItem { Label { Text("Beans") } icon: { Image(uiImage: BeanGlyph.image) } }
+                .tag(AppTab.beans)
+            TabScreen(household: household, title: "History") { HistoryView(household: household) }
+                .tabItem { Label("History", systemImage: "clock.fill") }
+                .tag(AppTab.history)
+            TabScreen(household: household, title: "Setup") { SettingsView(household: household) }
+                .tabItem { Label("Setup", systemImage: "slider.vertical.3") }
+                .tag(AppTab.setup)
         }
-        .background(Theme.paper.ignoresSafeArea())
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            TabBar(tabs: tabs, selection: $nav.tab)
-        }
+        .tint(Theme.ink)
         .overlay(alignment: .bottom) {
             if let t = nav.toast {
                 Text(t)
                     .font(.subheadline.weight(.medium))
                     .padding(.horizontal, 20)
                     .padding(.vertical, 12)
-                    .background(Theme.ink, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .background(Theme.ink, in: Capsule())
                     .foregroundStyle(Theme.paper)
                     .shadow(color: .black.opacity(0.15), radius: 12, y: 6)
-                    .padding(.bottom, 90)
+                    .padding(.bottom, 100)
                     .transition(.scale(scale: 0.9).combined(with: .opacity))
                     .allowsHitTesting(false)
             }
@@ -141,88 +142,48 @@ struct MainTabs: View {
     }
 }
 
-/// Logo + household name on the left, my initial on the right (opens Setup).
-struct AppHeader: View {
+/// A tab's navigation stack: large title, the logo on the left and my
+/// initial on the right (opens Setup), over the paper background.
+struct TabScreen<Content: View>: View {
     @EnvironmentObject private var identity: Identity
     @EnvironmentObject private var nav: AppNav
     @ObservedObject var household: Household
+    let title: String
+    @ViewBuilder var content: Content
 
     var body: some View {
         let me = HouseStore.me(in: household, memberID: identity.userID)
-        HStack(spacing: 10) {
-            Image("Logo")
-                .resizable()
-                .frame(width: 32, height: 32)
-                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-            Text(household.displayName)
-                .font(.headline)
-                .foregroundStyle(Theme.ink)
-                .lineLimit(1)
-            Spacer()
-            Button { nav.tab = .setup } label: {
-                BrewerBadge(name: me?.displayName ?? identity.name, colorHex: me?.colorHex, size: 36)
-            }
-            .buttonStyle(PressStyle())
-            .accessibilityLabel("Your profile")
-        }
-        .padding(.horizontal, 20)
-        .padding(.top, 6)
-        .padding(.bottom, 10)
-        .background(Theme.paper)
-        .overlay(alignment: .bottom) { Rectangle().fill(Theme.line.opacity(0.6)).frame(height: 1) }
-    }
-}
-
-struct TabBar: View {
-    let tabs: [AppTab]
-    @Binding var selection: AppTab
-
-    var body: some View {
-        HStack(spacing: 0) {
-            ForEach(tabs) { tab in
-                let active = selection == tab
-                Button {
-                    selection = tab
-                    UISelectionFeedbackGenerator().selectionChanged()
-                } label: {
-                    VStack(spacing: 4) {
-                        TabIcon(tab: tab, active: active)
-                            .frame(height: 24)
-                            .scaleEffect(active ? 1.1 : 1)
-                        Text(tab.label)
-                            .font(.system(size: 10, weight: .medium))
-                            .tracking(0.3)
+        NavigationStack {
+            content
+                .background(Theme.paper.ignoresSafeArea())
+                .tint(Theme.cash)
+                .navigationTitle(title)
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Image("Logo")
+                            .resizable()
+                            .frame(width: 30, height: 30)
+                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .accessibilityHidden(true)
                     }
-                    .foregroundStyle(active ? Theme.ink : Theme.muted.opacity(0.6))
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 10)
-                    .padding(.bottom, 4)
-                    .contentShape(Rectangle())
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { nav.tab = .setup } label: {
+                            BrewerBadge(name: me?.displayName ?? identity.name, colorHex: me?.colorHex, size: 30)
+                        }
+                        .accessibilityLabel("Your profile")
+                    }
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(active ? .isSelected : [])
-            }
         }
-        .background(.ultraThinMaterial)
-        .background(Theme.paper.opacity(0.9))
-        .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 1) }
     }
 }
 
-private struct TabIcon: View {
-    let tab: AppTab
-    let active: Bool
-
-    var body: some View {
-        let weight: Font.Weight = active ? .regular : .light
-        switch tab {
-        case .ledger: Image(systemName: "chart.bar").font(.system(size: 20, weight: weight))
-        case .log: Image(systemName: "cup.and.saucer").font(.system(size: 20, weight: weight))
-        case .beans: BeanIcon(size: 22, lineWidth: active ? 2 : 1.6)
-        case .history: Image(systemName: "clock").font(.system(size: 20, weight: weight))
-        case .setup: Image(systemName: "slider.vertical.3").font(.system(size: 20, weight: weight))
-        }
-    }
+/// The bean drawing as a template image, for the tab bar.
+enum BeanGlyph {
+    @MainActor static let image: UIImage = {
+        let renderer = ImageRenderer(content: BeanIcon(size: 24, lineWidth: 2).foregroundStyle(.black))
+        renderer.scale = 3
+        return (renderer.uiImage ?? UIImage(systemName: "leaf")!).withRenderingMode(.alwaysTemplate)
+    }()
 }
 
 /// Accepting a household invite arrives through the scene delegate, so SwiftUI
