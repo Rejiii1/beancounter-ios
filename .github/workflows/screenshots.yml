@@ -61,12 +61,12 @@ jobs:
             for tab in ledger log beans history setup; do
               xcrun simctl terminate "$SIM_UDID" "$BUNDLE" 2>/dev/null || true
               xcrun simctl launch "$SIM_UDID" "$BUNDLE" -demo -tab "$tab"
-              sleep 6
+              sleep 9
               xcrun simctl io "$SIM_UDID" screenshot "shots/$mode-$tab.png"
             done
             xcrun simctl terminate "$SIM_UDID" "$BUNDLE" 2>/dev/null || true
             xcrun simctl launch "$SIM_UDID" "$BUNDLE" -demo -tab log -detailed
-            sleep 6
+            sleep 9
             xcrun simctl io "$SIM_UDID" screenshot "shots/$mode-log-detailed.png"
           done
           ls -la shots

@@ -64,9 +64,12 @@ struct CardBackground: ViewModifier {
         content
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(Theme.card)
+                    .shadow(color: Color.black.opacity(0.06), radius: 10, y: 4)
+            )
             .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Theme.line, lineWidth: 1))
-            .shadow(color: Color.black.opacity(0.06), radius: 10, y: 4)
     }
 }
 

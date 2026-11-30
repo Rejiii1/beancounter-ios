@@ -154,7 +154,7 @@ struct BeanCard: View {
                     Text("\(Fmt.money(perCup, sym))/cup").font(.caption.monospacedDigit()).foregroundStyle(Theme.muted)
                 }
                 if !bean.archived && (empty || low) {
-                    Text(empty ? "Empty — restock to start a new bag and keep the history." : "Running low — about \(Int((remaining ?? 0) / max(1, bean.dose ?? 18))) cups left.")
+                    Text(empty ? "Empty — restock to start a new bag and keep the history." : lowText(remaining ?? 0))
                         .font(.caption)
                         .foregroundStyle(Theme.crema)
                 }
@@ -163,6 +163,10 @@ struct BeanCard: View {
         }
         .buttonStyle(PressStyle())
     }
+}
+
+private func lowText(_ grams: Double) -> String {
+    "Running low: about \(grams.rounded().formatted())g left."
 }
 
 struct BeanEditor: View {
