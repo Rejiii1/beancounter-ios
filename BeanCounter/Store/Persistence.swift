@@ -23,7 +23,7 @@ final class Persistence {
     var cloudKit: NSPersistentCloudKitContainer? { mode == .iCloud ? container as? NSPersistentCloudKitContainer : nil }
     var canShare: Bool { cloudKit != nil && sharedStore != nil }
 
-    static let shared = Persistence()
+    static let shared = Persistence(inMemory: Demo.isOn)
 
     init(inMemory: Bool = false) {
         let isTesting = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil

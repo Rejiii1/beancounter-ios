@@ -9,6 +9,10 @@ struct BeanCounterApp: App {
     @StateObject private var identity = Identity.shared
     private let persistence = Persistence.shared
 
+    init() {
+        if Demo.isOn { Demo.seed(Persistence.shared, identity: Identity.shared) }
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()
@@ -75,10 +79,12 @@ enum AppTab: String, CaseIterable, Identifiable {
 
 /// Which tab is showing and the toast at the bottom, shared by every screen.
 final class AppNav: ObservableObject {
-    @Published var tab: AppTab = .ledger
+    @Published var tab: AppTab
     @Published var toast: String?
     @Published var addMachine = false
     private var toastTask: Task<Void, Never>?
+
+    init(tab: AppTab = .ledger) { self.tab = tab }
 
     func flash(_ text: String) {
         toastTask?.cancel()
@@ -95,7 +101,7 @@ struct MainTabs: View {
     @Environment(\.persistence) private var persistence
     @EnvironmentObject private var identity: Identity
     @ObservedObject var household: Household
-    @StateObject private var nav = AppNav()
+    @StateObject private var nav = AppNav(tab: Demo.tab ?? .ledger)
 
     var body: some View {
         let canLog = persistence.canEdit(household)

@@ -1,0 +1,74 @@
+import CoreData
+import Foundation
+
+/// Launch with `-demo` (and optionally `-tab log`, `-detailed`) to run on an
+/// in-memory store filled with placeholder data. CI uses it for screenshots.
+enum Demo {
+    static var isOn: Bool { ProcessInfo.processInfo.arguments.contains("-demo") }
+
+    static var tab: AppTab? {
+        let args = ProcessInfo.processInfo.arguments
+        guard isOn, let i = args.firstIndex(of: "-tab"), i + 1 < args.count else { return nil }
+        return AppTab(rawValue: args[i + 1])
+    }
+
+    static func seed(_ p: Persistence, identity: Identity) {
+        let defaults = UserDefaults.standard
+        defaults.set(true, forKey: OnboardingView.doneKey)
+        defaults.set(ProcessInfo.processInfo.arguments.contains("-detailed"), forKey: "log.detailed")
+        identity.displayName = "Sample Person"
+        let h = HouseStore.createHousehold(named: "Home", in: p)
+        identity.activeHouseholdID = h.uuid?.uuidString ?? ""
+        let me = HouseStore.ensureMe(in: h, memberID: identity.userID, name: "Sample Person", persistence: p)
+        let other = HouseStore.addBrewer(named: "Sample Partner", to: h, in: p)
+        let m = HouseStore.addMachine(to: h, in: p)
+        m.name = "Sample Espresso Machine"
+        m.purchasePriceCents = 69_900
+        m.accessoriesCents = 15_000
+        m.purchaseDate = Calendar.current.date(byAdding: .day, value: -180, to: Date())
+        let bean = HouseStore.addBean(to: h, in: p)
+        bean.roaster = "Sample Roaster"
+        bean.name = "Sample Ethiopia"
+        bean.origin = "Ethiopia"
+        bean.process = "Washed"
+        bean.roastLevel = "Light"
+        bean.roastDate = Calendar.current.date(byAdding: .day, value: -11, to: Date())
+        bean.bagGrams = 340
+        bean.priceCents = 2_200
+        bean.defaultDoseGrams = 18
+
+        var rng = SeededRandom(seed: 7)
+        let drinks = ["Latte", "Espresso", "Cappuccino"]
+        for day in 0..<120 {
+            let cups = [1, 1, 2, 2, 3][Int(rng.next() % 5)]
+            for k in 0..<cups {
+                var d = BrewDraft()
+                d.machine = m
+                d.brewer = rng.next() % 3 == 0 ? other : me
+                d.drink = drinks[Int(rng.next() % 3)]
+                d.date = Calendar.current.date(byAdding: .hour, value: -(day * 24 + 7 + Int(rng.next() % 10)), to: Date()) ?? Date()
+                if day < 8 { d.bean = bean }
+                if day < 5 && k == 0 {
+                    d.method = "Espresso"
+                    d.dose = 18
+                    d.yield = 38
+                    d.seconds = 29
+                    d.rating = 4
+                    d.outcome = "keeper"
+                    d.grind = "2.2"
+                }
+                HouseStore.log(d, in: h, by: identity.userID, persistence: p)
+            }
+        }
+    }
+}
+
+/// Deterministic numbers so demo screenshots don't change between runs.
+struct SeededRandom {
+    var state: UInt64
+    init(seed: UInt64) { state = seed }
+    mutating func next() -> UInt64 {
+        state = state &* 6364136223846793005 &+ 1442695040888963407
+        return state >> 33
+    }
+}

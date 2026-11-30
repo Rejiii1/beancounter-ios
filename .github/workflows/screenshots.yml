@@ -1,0 +1,78 @@
+name: Screenshots
+
+# Runs the app in a simulator with placeholder demo data (-demo) and saves a
+# screenshot of each tab, in light and dark mode, as a downloadable artifact.
+
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main, 'dependabot/**']
+
+permissions:
+  contents: read
+
+jobs:
+  shots:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        run: xcodegen generate
+
+      - name: Boot a simulator
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devs = json.load(sys.stdin)["devices"]
+          ios = sorted((k for k in devs if "iOS" in k), reverse=True)
+          for k in ios:
+              for d in devs[k]:
+                  if d["name"].startswith("iPhone") and "Pro" in d["name"] and "Max" not in d["name"]:
+                      print(d["udid"]); sys.exit()
+          for k in ios:
+              for d in devs[k]:
+                  if d["name"].startswith("iPhone"):
+                      print(d["udid"]); sys.exit()
+          ')
+          echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
+
+      - name: Build
+        run: |
+          xcodebuild build -project BeanCounter.xcodeproj -scheme BeanCounter -configuration Debug \
+            -destination "id=$SIM_UDID" -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
+          xcrun simctl install "$SIM_UDID" build/Build/Products/Debug-iphonesimulator/BeanCounter.app
+
+      - name: Take screenshots
+        run: |
+          mkdir -p shots
+          BUNDLE=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' build/Build/Products/Debug-iphonesimulator/BeanCounter.app/Info.plist)
+          for mode in light dark; do
+            xcrun simctl ui "$SIM_UDID" appearance "$mode"
+            for tab in ledger log beans history setup; do
+              xcrun simctl terminate "$SIM_UDID" "$BUNDLE" 2>/dev/null || true
+              xcrun simctl launch "$SIM_UDID" "$BUNDLE" -demo -tab "$tab"
+              sleep 6
+              xcrun simctl io "$SIM_UDID" screenshot "shots/$mode-$tab.png"
+            done
+            xcrun simctl terminate "$SIM_UDID" "$BUNDLE" 2>/dev/null || true
+            xcrun simctl launch "$SIM_UDID" "$BUNDLE" -demo -tab log -detailed
+            sleep 6
+            xcrun simctl io "$SIM_UDID" screenshot "shots/$mode-log-detailed.png"
+          done
+          ls -la shots
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: screenshots
+          path: shots
+          retention-days: 14
