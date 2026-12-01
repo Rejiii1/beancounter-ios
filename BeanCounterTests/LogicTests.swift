@@ -74,6 +74,25 @@ final class StatsTests: XCTestCase {
         XCTAssertTrue(r.comparisons[0].isBaseline)
     }
 
+    func testWidgetSnapshot() throws {
+        let r = compute([brew(0, cups: 2), brew(-1), brew(-3)], machineCost: 3_000)
+        let snap = WidgetSnapshot.make(from: r, household: "Sample Home", symbol: "$", baselineLabel: "Sample comparison",
+                                       now: now, calendar: cal)
+        XCTAssertEqual(snap.days.count, 14)
+        XCTAssertEqual(snap.day(now, calendar: cal).cups, 2)
+        XCTAssertEqual(snap.day(now, calendar: cal).savingsCents, 1_000)
+        XCTAssertEqual(snap.week(ending: now, calendar: cal).map(\.cups), [0, 0, 0, 1, 0, 1, 2])
+        let tomorrow = cal.date(byAdding: .day, value: 1, to: now)!
+        XCTAssertEqual(snap.day(tomorrow, calendar: cal).cups, 0, "today rolls over at midnight")
+        XCTAssertEqual(snap.machine?.costCents, 3_000)
+
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        XCTAssertTrue(WidgetSnapshot.store(snap, in: dir))
+        XCTAssertFalse(WidgetSnapshot.store(snap, in: dir), "unchanged snapshot doesn't reload widgets")
+        XCTAssertEqual(WidgetSnapshot.load(from: dir), snap)
+    }
+
     func testLast30HasThirtyDays() {
         let r = compute([brew(0)])
         XCTAssertEqual(r.last30.count, 30)

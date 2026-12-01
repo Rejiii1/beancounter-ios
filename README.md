@@ -20,7 +20,10 @@ Milestone 1 (first TestFlight build):
 - [x] Backup export/import and a one-time import from the web version's JSON export
 - [ ] TestFlight build
 
-Later: widgets and a Live Activity shot timer, Siri/Shortcuts, iPad kiosk, Pro unlock, insights.
+Widgets: Savings (small, medium), Machine payoff (small, Lock Screen circular and rectangular),
+Today (Lock Screen inline and rectangular), fed by a JSON snapshot in the App Group.
+
+Later: a Live Activity shot timer, Siri/Shortcuts, iPad kiosk, Pro unlock, insights.
 
 ## Layout
 

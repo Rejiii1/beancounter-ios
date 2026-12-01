@@ -3,6 +3,8 @@
 *.xcworkspace/
 BeanCounter/Info.plist
 BeanCounter/BeanCounter.entitlements
+BeanCounterWidgets/Info.plist
+BeanCounterWidgets/BeanCounterWidgets.entitlements
 
 # Local-only config (real bundle ID prefix)
 Config/Local.xcconfig

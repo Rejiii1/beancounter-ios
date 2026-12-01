@@ -45,5 +45,8 @@ every push (the pre-push hook does it; CI does it too). Commit with a GitHub nor
   decremented, so two people logging at once can't conflict.
 - Pure rules live in `Logic/` and get tests. Everything from a file goes through
   `BackupFile.sanitized()` and photos through `ImageTools.encode` (re-encode, strip metadata).
+- Widgets never touch Core Data. The app writes `WidgetSnapshot` to the App Group (`WidgetSync`,
+  on every data change); the extension compiles only `Logic/WidgetSnapshot`, `Stats`, `Format` and
+  `Views/Palette`. Keep those free of Core Data and app-only APIs.
 - No third-party dependencies, no network calls besides CloudKit, no analytics. If that changes,
   update `PrivacyInfo.xcprivacy` and the App Privacy answers.

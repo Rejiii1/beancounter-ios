@@ -106,6 +106,7 @@ final class AppNav: ObservableObject {
 
 struct MainTabs: View {
     @Environment(\.persistence) private var persistence
+    @Environment(\.scenePhase) private var scenePhase
     @ObservedObject var household: Household
     @StateObject private var nav = AppNav(tab: Demo.tab ?? .ledger)
 
@@ -151,6 +152,15 @@ struct MainTabs: View {
             .publisher(for: .NSManagedObjectContextObjectsDidChange, object: persistence.context)
             .debounce(for: .milliseconds(250), scheduler: RunLoop.main)) { _ in
             nav.revision &+= 1
+            WidgetSync.update(household)
+        }
+        .onAppear { WidgetSync.update(household) }
+        .onChange(of: scenePhase) { _, phase in if phase != .active { WidgetSync.update(household) } }
+        .onOpenURL { url in
+            // beancounter://log, beancounter://ledger … from widgets.
+            if url.scheme == "beancounter", let tab = AppTab(rawValue: url.host ?? "") {
+                nav.tab = tab == .log && !canLog ? .ledger : tab
+            }
         }
     }
 }

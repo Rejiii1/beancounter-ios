@@ -34,6 +34,10 @@ targets:
           - CloudKit
         com.apple.developer.icloud-container-identifiers:
           - $(CLOUDKIT_CONTAINER)
+        com.apple.security.application-groups:
+          - group.$(BUNDLE_ID_PREFIX).beancounter
+    dependencies:
+      - target: BeanCounterWidgets
     info:
       path: BeanCounter/Info.plist
       properties:
@@ -59,6 +63,11 @@ targets:
           - remote-notification
         CloudKitContainerIdentifier: $(CLOUDKIT_CONTAINER)
         CKSharingSupported: true
+        AppGroupIdentifier: group.$(BUNDLE_ID_PREFIX).beancounter
+        CFBundleURLTypes:
+          - CFBundleURLName: $(PRODUCT_BUNDLE_IDENTIFIER)
+            CFBundleURLSchemes:
+              - beancounter
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).beancounter
@@ -77,6 +86,46 @@ targets:
         Release:
           SWIFT_COMPILATION_MODE: wholemodule
           DEBUG_INFORMATION_FORMAT: dwarf-with-dsym
+  BeanCounterWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: BeanCounterWidgets
+      - path: BeanCounter/Logic/WidgetSnapshot.swift
+      - path: BeanCounter/Logic/Stats.swift
+      - path: BeanCounter/Logic/Format.swift
+      - path: BeanCounter/Views/Palette.swift
+    entitlements:
+      path: BeanCounterWidgets/BeanCounterWidgets.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.$(BUNDLE_ID_PREFIX).beancounter
+    info:
+      path: BeanCounterWidgets/Info.plist
+      properties:
+        CFBundleDevelopmentRegion: en
+        CFBundleDisplayName: BeanCounter
+        CFBundleExecutable: $(EXECUTABLE_NAME)
+        CFBundleIdentifier: $(PRODUCT_BUNDLE_IDENTIFIER)
+        CFBundleInfoDictionaryVersion: "6.0"
+        CFBundleName: $(PRODUCT_NAME)
+        CFBundlePackageType: $(PRODUCT_BUNDLE_PACKAGE_TYPE)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        AppGroupIdentifier: group.$(BUNDLE_ID_PREFIX).beancounter
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).beancounter.widgets
+        PRODUCT_NAME: BeanCounterWidgets
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_ENTITLEMENTS: BeanCounterWidgets/BeanCounterWidgets.entitlements
+        INFOPLIST_FILE: BeanCounterWidgets/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
   BeanCounterTests:
     type: bundle.unit-test
     platform: iOS
