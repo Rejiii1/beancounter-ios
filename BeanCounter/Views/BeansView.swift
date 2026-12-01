@@ -4,6 +4,8 @@ import SwiftUI
 
 struct BeansView: View {
     @Environment(\.persistence) private var persistence
+    @Environment(\.canEdit) private var canEdit
+    @EnvironmentObject private var nav: AppNav
     @ObservedObject var household: Household
     @FetchRequest private var beans: FetchedResults<Bean>
     @State private var editing: Bean?
@@ -19,7 +21,6 @@ struct BeansView: View {
     }
 
     var body: some View {
-        let canEdit = persistence.canEdit(household)
         let active = beans.filter { !$0.archived }
         let archived = beans.filter(\.archived)
         Screen {
@@ -266,6 +267,7 @@ struct BeanEditor: View {
             .padding(20)
         }
         .background(Theme.paper)
+        .keyboardDoneButton()
         .navigationTitle(bean == nil ? "New bean" : "Edit bean")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -275,7 +277,7 @@ struct BeanEditor: View {
         .onChange(of: photoItem) { _, item in
             Task {
                 guard let item, let data = try? await item.loadTransferable(type: Data.self) else { return }
-                photo = ImageTools.encode(data)
+                photo = await ImageTools.encodeInBackground(data)
                 removePhoto = false
             }
         }

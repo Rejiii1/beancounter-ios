@@ -17,6 +17,11 @@ enum ImageTools {
         return Encoded(photo: photo, thumbnail: thumb)
     }
 
+    /// Same as `encode`, off the main thread so picking a big photo doesn't stall the UI.
+    static func encodeInBackground(_ data: Data) async -> Encoded? {
+        await Task.detached(priority: .userInitiated) { ImageTools.encode(data) }.value
+    }
+
     static func jpeg(_ data: Data, maxPixels: Int, quality: CGFloat) -> Data? {
         let opts = [kCGImageSourceShouldCache: false] as CFDictionary
         guard let src = CGImageSourceCreateWithData(data as CFData, opts),

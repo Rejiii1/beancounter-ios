@@ -45,7 +45,7 @@ struct LogView: View {
         .onChange(of: photoItem) { _, item in
             Task {
                 guard let item, let data = try? await item.loadTransferable(type: Data.self) else { return }
-                draft.photo = ImageTools.encode(data)
+                draft.photo = await ImageTools.encodeInBackground(data)
             }
         }
     }
@@ -457,7 +457,7 @@ struct ShotTimer: View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Shot time").font(.subheadline.weight(.medium))
             Button(action: toggle) {
-                TimelineView(.periodic(from: .now, by: 0.1)) { ctx in
+                TimelineView(.periodic(from: .now, by: started == nil ? 3600 : 0.1)) { ctx in
                     let value = started.map { base + ctx.date.timeIntervalSince($0) } ?? (seconds ?? 0)
                     VStack(spacing: 4) {
                         Text(String(format: "%.1fs", value))

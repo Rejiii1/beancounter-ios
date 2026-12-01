@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 
 struct SettingsView: View {
     @Environment(\.persistence) private var persistence
+    @Environment(\.canEdit) private var canEdit
     @EnvironmentObject private var identity: Identity
     @EnvironmentObject private var nav: AppNav
     @ObservedObject var household: Household
@@ -24,7 +25,6 @@ struct SettingsView: View {
     @State private var showSync = false
 
     var body: some View {
-        let canEdit = persistence.canEdit(household)
         Screen {
             Eyebrow("You").padding(.leading, 4)
             youCard
@@ -139,12 +139,14 @@ struct SettingsView: View {
         } message: {
             Text(message ?? "")
         }
-        .onAppear {
-            if nav.addMachine {
-                nav.addMachine = false
-                addingMachine = true
-            }
-        }
+        .onAppear(perform: openRequestedMachine)
+        .onChange(of: nav.addMachine) { _, _ in openRequestedMachine() }
+    }
+
+    private func openRequestedMachine() {
+        guard nav.addMachine else { return }
+        nav.addMachine = false
+        addingMachine = true
     }
 
     private var youCard: some View {
@@ -373,7 +375,6 @@ private struct HouseholdSettingsCard: View {
         }
         .onDisappear(perform: save)
         .onChange(of: homeCost) { _, _ in save() }
-        .onChange(of: symbol) { _, _ in save() }
     }
 
     private func save() {
@@ -427,6 +428,7 @@ struct ComparisonEditor: View {
             .padding(20)
         }
         .background(Theme.paper)
+        .keyboardDoneButton()
         .navigationTitle(comparison == nil ? "New comparison" : "Edit comparison")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.tint(Theme.muted) } }
@@ -487,6 +489,7 @@ struct MachineEditor: View {
             .padding(20)
         }
         .background(Theme.paper)
+        .keyboardDoneButton()
         .navigationTitle(machine == nil ? "New machine" : "Edit machine")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.tint(Theme.muted) } }

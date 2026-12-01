@@ -442,6 +442,7 @@ struct Screen<Content: View>: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .background(Theme.paper)
+        .keyboardDoneButton()
     }
 }
 
@@ -473,6 +474,21 @@ struct EmptyCard: View {
         }
         .frame(maxWidth: .infinity)
         .card(padding: 24)
+    }
+}
+
+extension View {
+    /// Number pads have no return key, so give every keyboard a Done button.
+    func keyboardDoneButton() -> some View {
+        toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") {
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                }
+                .fontWeight(.semibold)
+            }
+        }
     }
 }
 

@@ -38,6 +38,7 @@ struct OnboardingView: View {
         }
         .background(Theme.paper.ignoresSafeArea())
         .interactiveDismissDisabled()
+        .keyboardDoneButton()
     }
 
     private var welcome: some View {

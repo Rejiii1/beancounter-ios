@@ -120,23 +120,52 @@ enum HouseStore {
         return h
     }
 
-    /// Two devices signing in for the first time can each make a default
-    /// household before sync catches up. Keeps the oldest one with data and
-    /// removes my other private households that are still empty.
-    static func removeEmptyDuplicates(in persistence: Persistence, keeping activeID: String) {
+    /// Two devices signing in for the first time can each make a household
+    /// (and add a machine during setup) before sync catches up. Folds my newer
+    /// private households into the oldest one, so nothing is lost or doubled.
+    /// Returns the id of the household that was kept, if any merge happened.
+    @discardableResult
+    static func mergeDuplicates(in persistence: Persistence) -> String? {
         let mine = households(persistence.context).filter { !persistence.isInSharedStore($0) }
-        guard mine.count > 1 else { return }
-        let keep = mine.first(where: \.hasData) ?? mine.first(where: { $0.uuid?.uuidString == activeID }) ?? mine[0]
-        var changed = false
-        for h in mine where h != keep && !h.hasData && !Self.hasOtherBrewers(h) {
-            persistence.context.delete(h)
-            changed = true
-        }
-        if changed { save(persistence.context) }
+        guard mine.count > 1, let keep = mine.first else { return nil }
+        for extra in mine.dropFirst() { merge(extra, into: keep, in: persistence.context) }
+        save(persistence.context)
+        return keep.uuid?.uuidString
     }
 
-    private static func hasOtherBrewers(_ h: Household) -> Bool {
-        (h.brewers ?? []).contains { ($0.memberID ?? "").isEmpty }
+    static func merge(_ extra: Household, into keep: Household, in context: NSManagedObjectContext) {
+        for m in extra.machines ?? [] {
+            let twin = keep.sortedMachines.first {
+                $0.displayName == m.displayName && $0.purchasePriceCents == m.purchasePriceCents && (m.brews ?? []).isEmpty
+            }
+            if let twin {
+                for b in m.brews ?? [] { b.machine = twin }
+                context.delete(m)
+            } else {
+                m.household = keep
+            }
+        }
+        for c in extra.comparisons ?? [] {
+            if keep.sortedComparisons.contains(where: { $0.displayLabel == c.displayLabel && $0.priceCents == c.priceCents }) {
+                context.delete(c)
+            } else {
+                c.household = keep
+            }
+        }
+        for u in extra.brewers ?? [] {
+            let twin = keep.sortedBrewers.first {
+                (!($0.memberID ?? "").isEmpty && $0.memberID == u.memberID) || $0.displayName == u.displayName
+            }
+            if let twin {
+                for b in u.brews ?? [] { b.brewer = twin }
+                context.delete(u)
+            } else {
+                u.household = keep
+            }
+        }
+        for b in extra.beans ?? [] { b.household = keep }
+        for b in extra.brews ?? [] { b.household = keep }
+        context.delete(extra)
     }
 
     // MARK: Brewers

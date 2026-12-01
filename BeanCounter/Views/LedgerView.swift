@@ -6,6 +6,7 @@ import SwiftUI
 /// buy-out comparisons, fun stats and the last 30 days.
 struct LedgerView: View {
     @Environment(\.persistence) private var persistence
+    @Environment(\.canEdit) private var canEdit
     @EnvironmentObject private var nav: AppNav
     @ObservedObject var household: Household
     @FetchRequest private var brews: FetchedResults<Brew>
@@ -16,6 +17,7 @@ struct LedgerView: View {
         let r = NSFetchRequest<Brew>(entityName: "Brew")
         r.predicate = NSPredicate(format: "household == %@", household)
         r.sortDescriptors = [NSSortDescriptor(key: "brewedAt", ascending: true)]
+        r.relationshipKeyPathsForPrefetching = ["machine", "brewer"]
         _brews = FetchRequest(fetchRequest: r)
     }
 
@@ -33,7 +35,6 @@ struct LedgerView: View {
             brewers: household.sortedBrewers.compactMap { b in b.uuid.map { BrewerFact(id: $0, name: b.displayName) } },
             baselineID: baseline?.uuid
         )
-        let canEdit = persistence.canEdit(household)
         Screen {
             hero(stats, baseline: baseline, sym: sym)
             PeriodStrip(stats: stats, sym: sym, selection: $period)

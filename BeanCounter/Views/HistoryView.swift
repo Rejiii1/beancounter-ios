@@ -4,6 +4,8 @@ import SwiftUI
 
 struct HistoryView: View {
     @Environment(\.persistence) private var persistence
+    @Environment(\.canEdit) private var canEdit
+    @EnvironmentObject private var nav: AppNav
     @ObservedObject var household: Household
     @FetchRequest private var brews: FetchedResults<Brew>
     @State private var editing: Brew?
@@ -16,11 +18,11 @@ struct HistoryView: View {
         r.predicate = NSPredicate(format: "household == %@", household)
         r.sortDescriptors = [NSSortDescriptor(key: "brewedAt", ascending: false)]
         r.fetchBatchSize = 50
+        r.relationshipKeyPathsForPrefetching = ["machine", "brewer", "bean"]
         _brews = FetchRequest(fetchRequest: r)
     }
 
     var body: some View {
-        let canEdit = persistence.canEdit(household)
         let shown = Array(brews.prefix(limit))
         let days = Dictionary(grouping: shown) { Calendar.current.startOfDay(for: $0.date) }
         let keys = days.keys.sorted(by: >)
@@ -130,6 +132,8 @@ struct BrewRow: View {
                     Spacer(minLength: 0)
                 }
                 .contentShape(Rectangle())
+                .accessibilityElement(children: .combine)
+                .accessibilityHint(canEdit ? "Opens the cup to edit it" : "")
             }
             .buttonStyle(.plain)
             if canEdit {
@@ -194,6 +198,7 @@ struct BrewEditor: View {
             .padding(16)
         }
         .background(Theme.paper)
+        .keyboardDoneButton()
         .navigationTitle("Edit cup")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -207,7 +212,7 @@ struct BrewEditor: View {
         .onChange(of: photoItem) { _, item in
             Task {
                 guard let item, let data = try? await item.loadTransferable(type: Data.self) else { return }
-                draft.photo = ImageTools.encode(data)
+                draft.photo = await ImageTools.encodeInBackground(data)
                 draft.removePhoto = false
             }
         }

@@ -1,4 +1,5 @@
 import CloudKit
+import Combine
 import CoreData
 import SwiftUI
 import UIKit
@@ -55,7 +56,10 @@ struct RootView: View {
             UserDefaults.standard.set(false, forKey: HouseStore.switchToSharedKey)
             identity.activeHouseholdID = shared.uuid?.uuidString ?? ""
         }
-        HouseStore.removeEmptyDuplicates(in: persistence, keeping: identity.activeHouseholdID)
+        if let kept = HouseStore.mergeDuplicates(in: persistence),
+           !households.contains(where: { $0.uuid?.uuidString == identity.activeHouseholdID && persistence.isInSharedStore($0) }) {
+            identity.activeHouseholdID = kept
+        }
         if let h = HouseStore.active(identity.activeHouseholdID, in: persistence) {
             HouseStore.ensureMe(in: h, memberID: identity.userID, name: identity.name, persistence: persistence)
         }
@@ -82,6 +86,9 @@ final class AppNav: ObservableObject {
     @Published var tab: AppTab
     @Published var toast: String?
     @Published var addMachine = false
+    /// Bumped (debounced) whenever saved data changes, so screens that read
+    /// through relationships redraw too.
+    @Published var revision = 0
     private var toastTask: Task<Void, Never>?
 
     init(tab: AppTab = .ledger) { self.tab = tab }
@@ -139,6 +146,12 @@ struct MainTabs: View {
             }
         }
         .environmentObject(nav)
+        .environment(\.canEdit, canLog)
+        .onReceive(NotificationCenter.default
+            .publisher(for: .NSManagedObjectContextObjectsDidChange, object: persistence.context)
+            .debounce(for: .milliseconds(250), scheduler: RunLoop.main)) { _ in
+            nav.revision &+= 1
+        }
     }
 }
 
@@ -209,11 +222,22 @@ final class SceneDelegate: NSObject, UIWindowSceneDelegate {
     }
 }
 
+private struct CanEditKey: EnvironmentKey {
+    static let defaultValue = true
+}
+
 private struct PersistenceKey: EnvironmentKey {
     static let defaultValue: Persistence = .shared
 }
 
 extension EnvironmentValues {
+    /// False for read-only people in a shared household. Worked out once per
+    /// change in MainTabs instead of on every screen.
+    var canEdit: Bool {
+        get { self[CanEditKey.self] }
+        set { self[CanEditKey.self] = newValue }
+    }
+
     var persistence: Persistence {
         get { self[PersistenceKey.self] }
         set { self[PersistenceKey.self] = newValue }

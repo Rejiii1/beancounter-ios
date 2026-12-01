@@ -112,6 +112,38 @@ final class ImportTests: XCTestCase {
         XCTAssertEqual(brew.costCents, 144, "history never shifts")
     }
 
+    func testMergeFoldsDuplicateHouseholds() throws {
+        let p = Persistence(inMemory: true)
+        let first = HouseStore.createHousehold(named: "Sample Home", in: p)
+        let m1 = HouseStore.addMachine(to: first, in: p)
+        m1.name = "Sample machine"
+        m1.purchasePriceCents = 30_000
+        HouseStore.addBrewer(named: "Sample Person A", to: first, in: p).memberID = "sample-member"
+        var d = BrewDraft()
+        d.machine = m1
+        HouseStore.log(d, in: first, by: "sample-member", persistence: p)
+
+        let second = HouseStore.createHousehold(named: "Home", in: p)
+        second.createdAt = Date().addingTimeInterval(60)
+        let m2 = HouseStore.addMachine(to: second, in: p)
+        m2.name = "Sample machine"
+        m2.purchasePriceCents = 30_000
+        HouseStore.addBrewer(named: "Sample Person A", to: second, in: p).memberID = "sample-member"
+        let bean = HouseStore.addBean(to: second, in: p)
+        bean.name = "Sample Beans"
+        HouseStore.save(p.context)
+
+        let kept = HouseStore.mergeDuplicates(in: p)
+        XCTAssertEqual(kept, first.uuid?.uuidString)
+        XCTAssertEqual(HouseStore.households(p.context).count, 1)
+        XCTAssertEqual(first.machines?.count, 1, "the twin machine from setup is folded in")
+        XCTAssertEqual(first.comparisons?.count, 3, "default comparisons aren't doubled")
+        XCTAssertEqual(first.brewers?.count, 1)
+        XCTAssertEqual(first.beans?.count, 1)
+        XCTAssertEqual(first.brews?.count, 1)
+        XCTAssertNil(HouseStore.mergeDuplicates(in: p))
+    }
+
     func testRejectsOtherFiles() {
         XCTAssertThrowsError(try BackupFile.decode(Data(#"{"format":"something-else"}"#.utf8)))
         XCTAssertFalse(WebImport.isWebExport(Data("{}".utf8)))
