@@ -228,8 +228,12 @@ private struct MachineMeter: View {
             HStack {
                 Text(machine.name).font(.caption2.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(1)
                 Spacer()
-                Text("\(Int((machine.progress * 100).rounded(.down)))%")
-                    .font(.caption2.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.muted)
+                if machine.paidOff {
+                    Image(systemName: "checkmark.circle.fill").font(.caption2).foregroundStyle(Theme.cash)
+                } else {
+                    Text("\(Int((machine.progress * 100).rounded(.down)))%")
+                        .font(.caption2.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.muted)
+                }
             }
             GeometryReader { g in
                 ZStack(alignment: .leading) {
@@ -240,9 +244,13 @@ private struct MachineMeter: View {
             }
             .frame(height: compact ? 6 : 8)
             if !compact {
-                Text(machine.paidOff ? "Paid off. Every cup is savings." : "\(Fmt.dollars(machine.remainingCents, symbol)) to go")
+                Text(machine.paidOff
+                     ? "+\(Fmt.dollars(machine.savingsCents - machine.costCents, symbol)) past payoff"
+                     : "\(Fmt.dollars(machine.remainingCents, symbol)) to go")
                     .font(.caption2.monospacedDigit())
                     .foregroundStyle(machine.paidOff ? Theme.cash : Theme.muted)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
         }
     }
