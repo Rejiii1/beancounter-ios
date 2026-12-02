@@ -21,6 +21,7 @@ struct BeanCounterApp: App {
                 .environment(\.persistence, persistence)
                 .environmentObject(identity)
                 .tint(Theme.cash)
+                .preferredColorScheme(Demo.appearance)
                 .task { await identity.resolve(using: persistence) }
         }
     }

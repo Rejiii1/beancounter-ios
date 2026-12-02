@@ -1,5 +1,6 @@
 import CoreData
 import Foundation
+import SwiftUI
 
 /// Launch with `-demo` (and optionally `-tab log`, `-detailed`) to run on an
 /// in-memory store filled with placeholder data. CI uses it for screenshots.
@@ -7,6 +8,13 @@ enum Demo {
     static var isOn: Bool { ProcessInfo.processInfo.arguments.contains("-demo") }
     /// App Store screenshots: friendlier placeholder names and a machine still paying off.
     static var isStore: Bool { ProcessInfo.processInfo.arguments.contains("-store") }
+
+    /// `-appearance light|dark` forces a color scheme for screenshots.
+    static var appearance: ColorScheme? {
+        let args = ProcessInfo.processInfo.arguments
+        guard isOn, let i = args.firstIndex(of: "-appearance"), i + 1 < args.count else { return nil }
+        return args[i + 1] == "dark" ? .dark : .light
+    }
 
     static var tab: AppTab? {
         let args = ProcessInfo.processInfo.arguments
@@ -48,8 +56,11 @@ enum Demo {
                 d.machine = m
                 d.brewer = rng.next() % 3 == 0 ? other : me
                 d.drink = drinks[Int(rng.next() % 3)]
-                let hoursBack = day == 0 ? 0 : day * 24 + 7 + Int(rng.next() % 10)
-                d.date = Calendar.current.date(byAdding: .minute, value: -(hoursBack * 60 + 20 + k * 40), to: Date()) ?? Date()
+                // Morning and afternoon clock times, so screenshots never show 1 AM coffee.
+                let cal = Calendar.current
+                let dayStart = cal.date(byAdding: .day, value: -day, to: cal.startOfDay(for: Date())) ?? Date()
+                let minute = [7 * 60 + 10, 8 * 60 + 5, 14 * 60 + 20][min(k, 2)] + Int(rng.next() % 25)
+                d.date = cal.date(byAdding: .minute, value: minute, to: dayStart) ?? Date()
                 if day < 8 { d.bean = bean }
                 if day < 5 && k == 0 {
                     d.method = "Espresso"

@@ -1,14 +1,14 @@
 name: App Store screenshots
 
-# Runs the app on the largest iPhone simulator (6.9", 1320x2868, the size App
-# Store Connect asks for) with placeholder store data (-demo -store), and saves
-# raw screenshots of each screen as an artifact. scripts/frame-screenshots.py
-# adds the captions.
+# Runs the StoreScreenshotTests walkthrough on the largest iPhone simulator
+# (6.9", 1320x2868) with placeholder store data (-demo -store): the shot timer
+# running, a ratio filled in, payoff progress. Saves the raw screenshots as an
+# artifact; scripts/frame-screenshots.py adds the captions.
 
 on:
   workflow_dispatch:
   push:
-    branches: ['release-*']
+    branches: ['release-*', 'store-*']
 
 permissions:
   contents: read
@@ -16,7 +16,7 @@ permissions:
 jobs:
   shots:
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -43,31 +43,28 @@ jobs:
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
-          xcrun simctl ui "$UDID" appearance light
 
-      - name: Build
+      - name: Run walkthrough
         run: |
-          xcodebuild build -project BeanCounter.xcodeproj -scheme BeanCounter -configuration Debug \
-            -destination "id=$SIM_UDID" -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
-          xcrun simctl install "$SIM_UDID" build/Build/Products/Debug-iphonesimulator/BeanCounter.app
+          xcodebuild test -project BeanCounter.xcodeproj -scheme Screenshots \
+            -destination "id=$SIM_UDID" -resultBundlePath Shots.xcresult \
+            CODE_SIGNING_ALLOWED=NO -quiet || true
 
-      - name: Take screenshots
+      - name: Export screenshots
         run: |
-          mkdir -p store
-          BUNDLE=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' build/Build/Products/Debug-iphonesimulator/BeanCounter.app/Info.plist)
-          shot() {
-            xcrun simctl terminate "$SIM_UDID" "$BUNDLE" 2>/dev/null || true
-            xcrun simctl launch "$SIM_UDID" "$BUNDLE" -demo -store "$@"
-            sleep 10
-          }
-          shot -tab ledger;           xcrun simctl io "$SIM_UDID" screenshot store/1-ledger.png
-          shot -tab log;              xcrun simctl io "$SIM_UDID" screenshot store/2-log.png
-          shot -tab log -detailed;    xcrun simctl io "$SIM_UDID" screenshot store/3-detailed.png
-          shot -tab beans;            xcrun simctl io "$SIM_UDID" screenshot store/4-beans.png
-          shot -tab history;          xcrun simctl io "$SIM_UDID" screenshot store/5-history.png
-          xcrun simctl ui "$SIM_UDID" appearance dark
-          shot -tab ledger;           xcrun simctl io "$SIM_UDID" screenshot store/6-ledger-dark.png
-          sips -g pixelWidth -g pixelHeight store/1-ledger.png
+          mkdir -p raw store
+          xcrun xcresulttool export attachments --path Shots.xcresult --output-path raw
+          python3 - <<'PY'
+          import json, os, shutil
+          manifest = json.load(open("raw/manifest.json"))
+          for test in manifest:
+              for a in test.get("attachments", []):
+                  name = a.get("suggestedHumanReadableName", a["exportedFileName"])
+                  stem = name.split("_")[0]
+                  shutil.copy(os.path.join("raw", a["exportedFileName"]), os.path.join("store", stem + ".png"))
+          print(sorted(os.listdir("store")))
+          PY
+          sips -g pixelWidth -g pixelHeight store/*.png | head -6
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

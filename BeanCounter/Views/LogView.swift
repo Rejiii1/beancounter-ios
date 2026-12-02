@@ -303,8 +303,8 @@ struct DetailedShotForm: View {
         return VStack(alignment: .leading, spacing: 20) {
             Eyebrow("Extraction")
             HStack(spacing: 12) {
-                FieldBlock(label: "Dose in (g)") { NumberInput(placeholder: Fmt.number(draft.bean?.dose ?? 18), value: $draft.dose) }
-                FieldBlock(label: "Yield out (g)") { NumberInput(placeholder: "36", value: $draft.yield) }
+                FieldBlock(label: "Dose in (g)") { NumberInput(placeholder: Fmt.number(draft.bean?.dose ?? 18), value: $draft.dose).accessibilityIdentifier("dose") }
+                FieldBlock(label: "Yield out (g)") { NumberInput(placeholder: "36", value: $draft.yield).accessibilityIdentifier("yield") }
             }
             if let r = Shot.ratio(dose: draft.dose, yield: draft.yield) {
                 (Text("Ratio ").foregroundStyle(Theme.muted) + Text("1:\(String(format: "%.1f", r))").fontWeight(.semibold))
@@ -491,6 +491,7 @@ struct ShotTimer: View {
                 }
             }
             .buttonStyle(PressStyle())
+            .accessibilityIdentifier("shotTimer")
             if started == nil, (seconds ?? 0) > 0 {
                 Button("Reset timer") { seconds = nil }
                     .font(.subheadline)

@@ -138,7 +138,29 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).beancounter.tests
         GENERATE_INFOPLIST_FILE: YES
         TARGETED_DEVICE_FAMILY: "1"
+  BeanCounterUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: BeanCounterUITests
+    dependencies:
+      - target: BeanCounter
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).beancounter.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1"
+        TEST_TARGET_NAME: BeanCounter
 schemes:
+  Screenshots:
+    build:
+      targets:
+        BeanCounter: all
+        BeanCounterUITests: [test]
+    test:
+      config: Debug
+      targets:
+        - BeanCounterUITests
   BeanCounter:
     build:
       targets:
