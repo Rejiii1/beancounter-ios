@@ -35,7 +35,7 @@ enum Demo {
         bean.process = "Washed"
         bean.roastLevel = "Light"
         bean.roastDate = Calendar.current.date(byAdding: .day, value: -11, to: Date())
-        bean.bagGrams = 340
+        bean.bagGrams = isStore ? 1_000 : 340
         bean.priceCents = 2_200
         bean.defaultDoseGrams = 18
 

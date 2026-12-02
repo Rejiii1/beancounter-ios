@@ -169,7 +169,9 @@ struct FlowLayout: Layout {
             maxX = max(maxX, x - spacing)
             rowHeight = max(rowHeight, size.height)
         }
-        return CGSize(width: min(maxX, width), height: y + rowHeight)
+        // Claim the full proposed width: rows wrap against the width we're
+        // placed in, so a narrower answer here would undercount the height.
+        return CGSize(width: proposal.width ?? maxX, height: y + rowHeight)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
