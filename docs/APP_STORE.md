@@ -86,3 +86,17 @@ The app makes no network calls besides iCloud and collects no data.
 ## Screenshots
 
 6.9" iPhone (1320 × 2868), from the "App Store screenshots" workflow with placeholder data, captioned with `scripts/frame-screenshots.py`. Upload in order 1–6.
+
+## Header and search results (creative assets, iOS 27+)
+
+Made with `scripts/make-creative-assets.py` from the raw screenshots. Upload under the version's
+Product Page Information → **Header and Search Results**.
+
+| Asset | Size | Art safe area | Content |
+|---|---|---|---|
+| Header | 3840 × 1646 PNG (21:9) | 1646 × 661 at (1097, 493) | Icon, name and "Watch your machine pay for itself" centered; savings curve and beans behind |
+| Search results | 3840 × 2560 PNG (3:2) | 2168 × 1030 at (836, 765) | Same lockup; the Ledger and the running shot timer on either side, outside the safe area |
+
+Without a search results asset, the App Store shows up to three screenshots in search instead,
+so screenshots 1–3 (payoff, dial-in, quick log) are the strongest ones, with large captions.
+
