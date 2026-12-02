@@ -1,0 +1,29 @@
+name: Help or bug report
+description: Something not working, or a question about BeanCounter.
+title: "[Help] "
+labels: ["support"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reaching out. This page is public, so please don't include private details (your address, phone number, or other people's full names).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, or what's your question?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to see it (if it's a problem)
+      placeholder: "1. Open Log\n2. Tap Detailed shot\n3. ..."
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: Setup → the version is at the bottom (for example 1.0.0 (42)).
+  - type: input
+    id: ios
+    attributes:
+      label: iPhone model and iOS version

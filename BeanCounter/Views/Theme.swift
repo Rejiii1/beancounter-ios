@@ -399,6 +399,7 @@ struct Screen<Content: View>: View {
         .scrollDismissesKeyboard(.interactively)
         .background(Theme.paper)
         .keyboardDoneButton()
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
 }
 

@@ -23,6 +23,7 @@ struct SettingsView: View {
     @State private var renamingHousehold = false
     @State private var newName = ""
     @State private var showSync = false
+    @State private var confirmErase = false
 
     var body: some View {
         Screen {
@@ -77,8 +78,20 @@ struct SettingsView: View {
             Text("Everything lives on your phone and in your iCloud, with no server. The export is a portable copy of this household, and the web app's JSON export imports here once.")
                 .font(.caption).foregroundStyle(Theme.muted).padding(.horizontal, 4)
 
-            RowButton(title: "Sync details", subtitle: storageText, enabled: true) { showSync = true }
-                .card(padding: 0)
+            Eyebrow("Help").padding(.leading, 4)
+            VStack(spacing: 0) {
+                LinkRow(title: "Help & support", systemImage: "questionmark.circle", url: AppLinks.support)
+                Rectangle().fill(Theme.line).frame(height: 1)
+                LinkRow(title: "Privacy policy", systemImage: "hand.raised", url: AppLinks.privacy)
+                Rectangle().fill(Theme.line).frame(height: 1)
+                RowButton(title: "Sync details", subtitle: storageText, enabled: true) { showSync = true }
+            }
+            .card(padding: 0)
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+
+            Button("Erase all my data") { confirmErase = true }
+                .buttonStyle(OutlineButtonStyle(tint: Theme.red))
+                .padding(.top, 8)
 
             Text("BeanCounter v\(version)")
                 .font(.caption)
@@ -133,6 +146,16 @@ struct SettingsView: View {
                 newName = ""
             }
             Button("Cancel", role: .cancel) { newName = "" }
+        }
+        .confirmationDialog("Erase all your data?", isPresented: $confirmErase, titleVisibility: .visible) {
+            Button("Erase everything", role: .destructive) {
+                // Leave this screen first, then delete, so nothing on it reads a deleted object.
+                identity.activeHouseholdID = ""
+                UserDefaults.standard.set(false, forKey: OnboardingView.doneKey)
+                DispatchQueue.main.async { HouseStore.eraseMyData(in: persistence) }
+            }
+        } message: {
+            Text("Deletes your household's cups, beans, machines and photos from this iPhone and from your iCloud on all your devices. People you invited lose access too. Households others shared with you aren't touched; leave those from Sharing. This can't be undone, so export a backup first if you might want it.")
         }
         .alert("Import", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
             Button("OK", role: .cancel) {}
@@ -260,6 +283,32 @@ struct SettingsView: View {
         } catch {
             message = (error as? LocalizedError)?.errorDescription ?? "That file couldn't be read."
         }
+    }
+}
+
+enum AppLinks {
+    static let support = URL(string: "https://rejiii1.github.io/beancounter-ios/support.html")!
+    static let privacy = URL(string: "https://rejiii1.github.io/beancounter-ios/privacy.html")!
+}
+
+struct LinkRow: View {
+    let title: String
+    let systemImage: String
+    let url: URL
+
+    var body: some View {
+        Link(destination: url) {
+            HStack(spacing: 12) {
+                Image(systemName: systemImage).foregroundStyle(Theme.cash).frame(width: 22)
+                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                Spacer()
+                Image(systemName: "arrow.up.right").font(.caption).foregroundStyle(Theme.muted.opacity(0.6))
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
 

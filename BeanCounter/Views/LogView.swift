@@ -1,3 +1,4 @@
+import StoreKit
 import CoreData
 import PhotosUI
 import SwiftUI
@@ -6,6 +7,7 @@ struct LogView: View {
     @Environment(\.persistence) private var persistence
     @EnvironmentObject private var identity: Identity
     @EnvironmentObject private var nav: AppNav
+    @Environment(\.requestReview) private var requestReview
     @ObservedObject var household: Household
 
     @AppStorage("log.lastMachine") private var lastMachine = ""
@@ -164,6 +166,21 @@ struct LogView: View {
         showWhen = false
         showDose = false
         nav.tab = .ledger
+        askForRatingIfDue()
+    }
+
+    /// Apple's rating prompt once per version, after the 15th cup, when the
+    /// app has clearly been useful. iOS also limits how often it appears.
+    private func askForRatingIfDue() {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        let key = "review.askedVersion"
+        guard !Demo.isOn, UserDefaults.standard.string(forKey: key) != version,
+              (household.brews?.count ?? 0) >= 15 else { return }
+        UserDefaults.standard.set(version, forKey: key)
+        Task {
+            try? await Task.sleep(for: .seconds(1.5))
+            requestReview()
+        }
     }
 }
 

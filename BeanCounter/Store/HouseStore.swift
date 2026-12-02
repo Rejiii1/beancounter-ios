@@ -168,6 +168,15 @@ enum HouseStore {
         context.delete(extra)
     }
 
+    /// Deletes every household in my private store (and so from my iCloud).
+    /// Households others shared with me are left alone.
+    static func eraseMyData(in persistence: Persistence) {
+        for h in households(persistence.context) where !persistence.isInSharedStore(h) {
+            persistence.context.delete(h)
+        }
+        save(persistence.context)
+    }
+
     // MARK: Brewers
 
     static func me(in household: Household, memberID: String) -> Brewer? {

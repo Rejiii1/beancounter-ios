@@ -5,6 +5,8 @@ import Foundation
 /// in-memory store filled with placeholder data. CI uses it for screenshots.
 enum Demo {
     static var isOn: Bool { ProcessInfo.processInfo.arguments.contains("-demo") }
+    /// App Store screenshots: friendlier placeholder names and a machine still paying off.
+    static var isStore: Bool { ProcessInfo.processInfo.arguments.contains("-store") }
 
     static var tab: AppTab? {
         let args = ProcessInfo.processInfo.arguments
@@ -16,19 +18,19 @@ enum Demo {
         let defaults = UserDefaults.standard
         defaults.set(true, forKey: OnboardingView.doneKey)
         defaults.set(ProcessInfo.processInfo.arguments.contains("-detailed"), forKey: "log.detailed")
-        identity.displayName = "Sample Person"
+        identity.displayName = isStore ? "Alex" : "Sample Person"
         let h = HouseStore.createHousehold(named: "Home", in: p)
         identity.activeHouseholdID = h.uuid?.uuidString ?? ""
-        let me = HouseStore.ensureMe(in: h, memberID: identity.userID, name: "Sample Person", persistence: p)
-        let other = HouseStore.addBrewer(named: "Sample Partner", to: h, in: p)
+        let me = HouseStore.ensureMe(in: h, memberID: identity.userID, name: isStore ? "Alex" : "Sample Person", persistence: p)
+        let other = HouseStore.addBrewer(named: isStore ? "Sam" : "Sample Partner", to: h, in: p)
         let m = HouseStore.addMachine(to: h, in: p)
-        m.name = "Sample Espresso Machine"
-        m.purchasePriceCents = 69_900
-        m.accessoriesCents = 15_000
+        m.name = isStore ? "Espresso machine" : "Sample Espresso Machine"
+        m.purchasePriceCents = isStore ? 149_900 : 69_900
+        m.accessoriesCents = isStore ? 25_000 : 15_000
         m.purchaseDate = Calendar.current.date(byAdding: .day, value: -180, to: Date())
         let bean = HouseStore.addBean(to: h, in: p)
-        bean.roaster = "Sample Roaster"
-        bean.name = "Sample Ethiopia"
+        bean.roaster = isStore ? "Local Roastery" : "Sample Roaster"
+        bean.name = isStore ? "Ethiopia Guji" : "Sample Ethiopia"
         bean.origin = "Ethiopia"
         bean.process = "Washed"
         bean.roastLevel = "Light"
@@ -46,7 +48,8 @@ enum Demo {
                 d.machine = m
                 d.brewer = rng.next() % 3 == 0 ? other : me
                 d.drink = drinks[Int(rng.next() % 3)]
-                d.date = Calendar.current.date(byAdding: .hour, value: -(day * 24 + 7 + Int(rng.next() % 10)), to: Date()) ?? Date()
+                let hoursBack = day == 0 ? 0 : day * 24 + 7 + Int(rng.next() % 10)
+                d.date = Calendar.current.date(byAdding: .minute, value: -(hoursBack * 60 + 20 + k * 40), to: Date()) ?? Date()
                 if day < 8 { d.bean = bean }
                 if day < 5 && k == 0 {
                     d.method = "Espresso"
