@@ -120,9 +120,15 @@ struct CashButtonStyle: ButtonStyle {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 16)
             .foregroundStyle(.white)
+            .contentShape(Capsule())
+        // Glass is decoration only: an interactive glass effect inside a button
+        // label can take the touch on device, and without a content shape only
+        // the text itself is tappable.
         if #available(iOS 26.0, *) {
             label
-                .glassEffect(.regular.tint(Theme.cash.opacity(enabled ? 1 : 0.5)).interactive(), in: .capsule)
+                .glassEffect(.regular.tint(Theme.cash.opacity(enabled ? 1 : 0.5)), in: .capsule)
+                .scaleEffect(configuration.isPressed ? 0.97 : 1)
+                .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
         } else {
             label
                 .background(Theme.cash.opacity(enabled ? (configuration.isPressed ? 0.85 : 1) : 0.5), in: Capsule())
@@ -141,8 +147,12 @@ struct OutlineButtonStyle: ButtonStyle {
             .frame(maxWidth: .infinity)
             .frame(minHeight: 48)
             .foregroundStyle(tint)
+            .contentShape(Capsule())
         if #available(iOS 26.0, *) {
-            label.glassEffect(.regular.interactive(), in: .capsule)
+            label
+                .glassEffect(.regular, in: .capsule)
+                .scaleEffect(configuration.isPressed ? 0.97 : 1)
+                .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
         } else {
             label
                 .background(configuration.isPressed ? Theme.line.opacity(0.4) : Theme.card, in: Capsule())
