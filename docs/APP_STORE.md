@@ -75,13 +75,66 @@ Answer **None** / **No** to every question. Expected rating: **4+**. No user-gen
 
 ## App Review notes
 
-BeanCounter is a personal coffee log. No account or login is needed: open the app, enter a name and (optionally) a machine and its price, then log cups on the Log tab. The Ledger tab shows savings and the machine's payback.
+Answers Apple's 2.1 "Information Needed" questions. Paste into App Review Information → Notes,
+and attach the screen recording (see the shot list below).
 
-To see a fuller ledger quickly: on Log, raise the cup count (tap the number to type, e.g. 40) and tap Log; then set a higher machine price in Setup.
+1. SCREEN RECORDING
+Attached: a recording on an iPhone running the latest iOS. It starts at launch and shows first-run
+setup, logging a quick cup, a detailed espresso shot with the timer, the savings ledger and machine
+payoff, adding a bag of beans, history with edit and delete, household invites, and the Home Screen
+widget. The app has no accounts, login, paid content or public user-generated content, so there are
+no registration, login, deletion, reporting or purchase flows to show.
 
-Household sharing uses Apple's CloudKit sharing (CKShare): Setup → Invite people sends an iCloud invite through Messages or Mail to people the user chooses. It's invite-only, the owner can make people read-only or remove them, and anyone can leave. Testing it needs two Apple Accounts signed in to iCloud; everything else works with one, or with none (the app then keeps data on the device only).
+2. PURPOSE AND AUDIENCE
+BeanCounter is for people who make coffee at home, especially owners of espresso machines. Each cup
+logged is compared with what the same drink costs at a café, so the app shows how much making
+coffee at home saves and when an expensive machine has paid for itself. Coffee enthusiasts can also
+record shot details (dose, yield, time, grind, rating) to dial in their beans and track bean
+freshness and how much is left in a bag.
 
-The app makes no network calls besides iCloud and collects no data.
+3. HOW TO USE IT
+No login, credentials or sample files are needed.
+- Open the app, enter a name and optionally a machine and its price, and tap Start logging.
+- Log tab: tap Log 1 coffee. To fill the ledger quickly, tap the number, type 40, and tap Log.
+- Log tab → Detailed shot: enter dose and yield, tap the timer tile to start and stop, rate the shot,
+  and tap Save shot.
+- Ledger tab: savings, machine payoff progress and stats.
+- Beans tab: + Add bean.
+- History tab: tap a cup to edit; the trash icon deletes.
+- Setup tab: machines, comparison prices, people, export/import, and Erase all my data.
+- Household sharing (Setup → Invite people) uses Apple's CloudKit sharing to invite chosen people
+  through Messages or Mail. It needs a second Apple Account to test; everything else works with
+  one, or with no iCloud account (data then stays on the device).
+
+4. EXTERNAL SERVICES
+Only Apple's iCloud (CloudKit) to sync the user's own data between their devices and with people
+they invite. No other servers, data providers, authentication, payment, analytics, advertising or
+AI services. The app collects no data.
+
+5. REGIONS
+The app works the same in every region. The currency symbol defaults to the device's locale and can
+be changed in Setup.
+
+6. REGULATED INDUSTRY / THIRD-PARTY MATERIAL
+Not applicable. The app is not in a regulated industry and contains no protected third-party
+material.
+
+### Screen recording shot list (about 90 seconds, Trip)
+
+Record on your iPhone: Control Center → Screen Recording. Start on the Home Screen.
+
+1. Delete BeanCounter, reinstall it from TestFlight, then start recording on the Home Screen.
+2. Tap the BeanCounter icon. Go through setup: type a name, add a machine with a price, and tap Start logging.
+3. Log: pick Latte and tap Log 1 coffee. The Ledger opens with the savings.
+4. Log → Detailed shot: type a dose and yield, tap the timer, wait a few seconds, tap it again, give 4 stars, and tap Save shot.
+5. Ledger: scroll slowly through payoff, comparisons and stats.
+6. Beans → Add bean: type a name, a bag size, a price and a dose, then Save.
+7. History: tap a cup, change something and save, then delete one with the trash icon.
+8. Setup: scroll through it, tap Invite people to show the share sheet, then cancel.
+9. Go to the Home Screen and show the BeanCounter widget. Stop recording.
+
+Upload the video as the attachment in App Review Information. If it's too large, put it in
+iCloud Drive, share a link set to "Anyone with the link", and paste the link at the top of the notes.
 
 ## Screenshots
 
