@@ -22,8 +22,16 @@ enum Demo {
         return AppTab(rawValue: args[i + 1])
     }
 
+    /// `-demo -onboarding`: an empty in-memory app at first launch, for UI tests.
+    static var isFirstRun: Bool { ProcessInfo.processInfo.arguments.contains("-onboarding") }
+
     static func seed(_ p: Persistence, identity: Identity) {
         let defaults = UserDefaults.standard
+        if isFirstRun {
+            defaults.set(false, forKey: OnboardingView.doneKey)
+            identity.activeHouseholdID = ""
+            return
+        }
         defaults.set(true, forKey: OnboardingView.doneKey)
         defaults.set(ProcessInfo.processInfo.arguments.contains("-detailed"), forKey: "log.detailed")
         identity.displayName = isStore ? "Alex" : "Sample Person"

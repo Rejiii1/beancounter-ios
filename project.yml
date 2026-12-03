@@ -152,6 +152,16 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         TEST_TARGET_NAME: BeanCounter
 schemes:
+  FirstRun:
+    build:
+      targets:
+        BeanCounter: all
+        BeanCounterUITests: [test]
+    test:
+      config: Debug
+      targets:
+        - name: BeanCounterUITests
+          skippedTests: [StoreScreenshotTests]
   Screenshots:
     build:
       targets:
@@ -160,7 +170,8 @@ schemes:
     test:
       config: Debug
       targets:
-        - BeanCounterUITests
+        - name: BeanCounterUITests
+          skippedTests: [FirstRunTests]
   BeanCounter:
     build:
       targets:

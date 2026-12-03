@@ -71,6 +71,14 @@ jobs:
           grep -E "error:|warning: .*/BeanCounter/|Test Case .*(passed|failed)|Executed|\*\* (TEST|BUILD)" build.log
           exit $status
 
+      - name: First-run UI test (setup, then log a cup)
+        run: |
+          set +e
+          xcodebuild test             -project BeanCounter.xcodeproj             -scheme FirstRun             -destination "id=$SIM_UDID"             -resultBundlePath FirstRun.xcresult             CODE_SIGNING_ALLOWED=NO > ui.log 2>&1
+          status=$?
+          grep -E "error:|Test Case .*(passed|failed)|Executed|\*\* (TEST|BUILD)" ui.log
+          exit $status
+
       - name: Release build compiles
         run: |
           xcodebuild build -project BeanCounter.xcodeproj -scheme BeanCounter -configuration Release \
